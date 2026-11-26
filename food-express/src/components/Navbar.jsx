@@ -1,93 +1,113 @@
-import React from 'react';
-import { NavLink, Link } from 'react-router-dom';
+import { NavLink, Link, useNavigate } from 'react-router-dom';
+import { LogOut, User } from 'lucide-react';
+import { ROLE_LABELS, getHomeRouteForRole, useAuth } from '../context/authStore';
+import { useCart } from '../context/cartStore';
 
-const NAV_GROUPS = [
-  {
-    label: 'Customer',
-    links: [
-      { to: '/', label: 'Home', end: true },
-      { to: '/menu', label: 'Menu' },
-      { to: '/checkout', label: 'Checkout' },
-      { to: '/tracking', label: 'Track Order' },
-      { to: '/history', label: 'History' },
-    ],
-  },
-  {
-    label: 'Restaurant',
-    links: [
-      { to: '/owner', label: 'Dashboard', end: true },
-      { to: '/owner/menu', label: 'Manage Menu' },
-      { to: '/owner/orders', label: 'Orders' },
-    ],
-  },
-  {
-    label: 'Rider',
-    links: [
-      { to: '/rider', label: 'Dashboard', end: true },
-      { to: '/rider/deliveries', label: 'Deliveries' },
-    ],
-  },
-  {
-    label: 'Admin',
-    links: [
-      { to: '/admin', label: 'Dashboard', end: true },
-      { to: '/admin/onboarding', label: 'Onboarding' },
-      { to: '/admin/orders', label: 'All Orders' },
-    ],
-  },
-];
+const ROLE_MENUS = {
+  customer: [
+    { to: '/', label: 'Home', end: true },
+    { to: '/menu', label: 'Menu' },
+    { to: '/checkout', label: 'Checkout' },
+    { to: '/tracking', label: 'Track Order' },
+    { to: '/history', label: 'History' },
+  ],
+  restaurant: [
+    { to: '/owner', label: 'Dashboard', end: true },
+    { to: '/owner/menu', label: 'Manage Menu' },
+    { to: '/owner/orders', label: 'Orders' },
+  ],
+  rider: [
+    { to: '/rider', label: 'Dashboard', end: true },
+    { to: '/rider/deliveries', label: 'Deliveries' },
+  ],
+  admin: [
+    { to: '/admin', label: 'Dashboard', end: true },
+    { to: '/admin/onboarding', label: 'Onboarding' },
+    { to: '/admin/orders', label: 'All Orders' },
+  ],
+};
 
 export default function Navbar() {
+  const navigate = useNavigate();
+  const { user, logout } = useAuth();
+  const { totalItems, clearCart } = useCart();
+
+  const role = user?.role || null;
+  const menuLinks = role ? ROLE_MENUS[role] || [] : [];
+  const homePath = role ? getHomeRouteForRole(role) : '/login';
+
+  const handleLogout = async () => {
+    clearCart();
+    await logout();
+    navigate('/login', { replace: true });
+  };
+
   return (
     <header style={styles.header}>
       <div style={styles.inner}>
-        <Link to="/" style={styles.brand}>
+        <Link to={homePath} style={styles.brand}>
           Food<span style={{ color: 'var(--primary)' }}>Express</span>
         </Link>
 
-        <nav style={styles.nav} aria-label="Primary Navigation">
-          {NAV_GROUPS.map((group) => (
-            <div key={group.label} style={styles.group}>
-              <span style={styles.groupLabel}>{group.label}:</span>
-              <div style={styles.linkRow}>
-                {group.links.map((item) => (
-                  <NavLink
-                    key={item.to}
-                    to={item.to}
-                    end={item.end}
-                    style={({ isActive }) => ({
-                      ...styles.link,
-                      ...(isActive ? styles.activeLink : null),
-                    })}
-                  >
-                    {item.label}
-                  </NavLink>
-                ))}
+        {user ? (
+          <>
+            <nav style={styles.nav} aria-label="Primary Navigation">
+              <div style={styles.group}>
+                <span style={styles.groupLabel}>
+                  {ROLE_LABELS[role] || role}
+                </span>
+                <div style={styles.linkRow}>
+                  {menuLinks.map((item) => (
+                    <NavLink
+                      key={item.to}
+                      to={item.to}
+                      end={item.end}
+                      style={({ isActive }) => ({
+                        ...styles.link,
+                        ...(isActive ? styles.activeLink : null),
+                      })}
+                    >
+                      {item.label}
+                      {item.to === '/checkout' && totalItems > 0 ? ` (${totalItems})` : ''}
+                    </NavLink>
+                  ))}
+                </div>
               </div>
-            </div>
-          ))}
-        </nav>
+            </nav>
 
-        <div style={styles.authRow}>
-          <NavLink
-            to="/login"
-            style={({ isActive }) => ({
-              ...styles.link,
-              ...(isActive ? styles.activeLink : null),
-            })}
-          >
-            Login
-          </NavLink>
-          <NavLink
-            to="/register"
-            style={({ isActive }) => ({
-              ...styles.registerBtn,
-              ...(isActive ? styles.activeRegisterBtn : null),
-            })}
-          >
-            Register
-          </NavLink>
-        </div>
+            <div style={styles.authRow}>
+              <div style={styles.userBadge}>
+                <User size={14} color="#CCFF00" />
+                <span style={styles.userName}>{user.full_name}</span>
+                <span style={styles.rolePill}>{ROLE_LABELS[role] || role}</span>
+              </div>
+              <button type="button" onClick={handleLogout} style={styles.logoutBtn}>
+                <LogOut size={14} /> Logout
+              </button>
+            </div>
+          </>
+        ) : (
+          <div style={styles.authRow}>
+            <NavLink
+              to="/login"
+              style={({ isActive }) => ({
+                ...styles.link,
+                ...(isActive ? styles.activeLink : null),
+              })}
+            >
+              Login
+            </NavLink>
+            <NavLink
+              to="/register"
+              style={({ isActive }) => ({
+                ...styles.registerBtn,
+                ...(isActive ? styles.activeRegisterBtn : null),
+              })}
+            >
+              Register
+            </NavLink>
+          </div>
+        )}
       </div>
     </header>
   );
@@ -129,17 +149,18 @@ const styles = {
   group: {
     display: 'flex',
     alignItems: 'center',
-    gap: '6px',
+    gap: '8px',
     backgroundColor: 'var(--bg-card)',
     border: '1px solid var(--border-color)',
     borderRadius: '10px',
-    padding: '4px 8px',
+    padding: '4px 10px',
   },
   groupLabel: {
     fontSize: '11px',
     fontWeight: '700',
-    color: 'var(--text-muted)',
+    color: 'var(--primary)',
     textTransform: 'uppercase',
+    letterSpacing: '0.4px',
   },
   linkRow: {
     display: 'flex',
@@ -150,9 +171,9 @@ const styles = {
   link: {
     color: 'var(--text-main)',
     textDecoration: 'none',
-    fontSize: '12px',
+    fontSize: '13px',
     fontWeight: '600',
-    padding: '4px 8px',
+    padding: '5px 10px',
     borderRadius: '7px',
   },
   activeLink: {
@@ -162,7 +183,43 @@ const styles = {
   authRow: {
     display: 'flex',
     alignItems: 'center',
+    gap: '10px',
+    flexWrap: 'wrap',
+  },
+  userBadge: {
+    display: 'inline-flex',
+    alignItems: 'center',
     gap: '8px',
+    backgroundColor: 'var(--bg-card)',
+    border: '1px solid var(--border-color)',
+    borderRadius: '10px',
+    padding: '5px 10px',
+  },
+  userName: {
+    fontSize: '12px',
+    fontWeight: '700',
+    color: 'var(--text-main)',
+  },
+  rolePill: {
+    fontSize: '11px',
+    fontWeight: '700',
+    backgroundColor: 'rgba(204, 255, 0, 0.14)',
+    color: 'var(--primary)',
+    padding: '2px 7px',
+    borderRadius: '6px',
+  },
+  logoutBtn: {
+    display: 'inline-flex',
+    alignItems: 'center',
+    gap: '6px',
+    backgroundColor: 'rgba(239, 68, 68, 0.14)',
+    color: '#FCA5A5',
+    border: '1px solid rgba(239, 68, 68, 0.35)',
+    fontSize: '12px',
+    fontWeight: '700',
+    padding: '6px 12px',
+    borderRadius: '8px',
+    cursor: 'pointer',
   },
   registerBtn: {
     backgroundColor: 'var(--primary)',

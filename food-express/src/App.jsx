@@ -1,5 +1,8 @@
 import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
 import Navbar from "./components/Navbar";
+import { AuthProvider } from "./context/AuthContext";
+import { getHomeRouteForRole, useAuth } from "./context/authStore";
+import { CartProvider } from "./context/CartContext";
 
 // Customer pages
 import Home from "./components/pages/customer/home";
@@ -16,7 +19,7 @@ import ManageMenu from "./components/pages/restaurant/manageMenu";
 import RestaurantOrders from "./components/pages/restaurant/restaurantOrders";
 
 // Rider pages
-import RiderDashboard from "./components/pages/rider/riderDashboard";
+import RiderDashboard from "./components/pages/rider/riderDashBoard";
 import AssignedDeliveries from "./components/pages/rider/assignedDeliveries";
 
 // Admin pages
@@ -24,39 +27,227 @@ import AdminDashboard from "./components/pages/admin/adminDashboard";
 import AdminOnboarding from "./components/pages/admin/adminOnBoarding";
 import AdminOrders from "./components/pages/admin/adminOrders";
 
+function AuthLoadingScreen() {
+  return (
+    <div
+      style={{
+        minHeight: "80vh",
+        display: "flex",
+        alignItems: "center",
+        justifyContent: "center",
+        color: "var(--text-muted)",
+        fontSize: "14px",
+      }}
+    >
+      Checking session...
+    </div>
+  );
+}
+
+function ProtectedRoute({ allowedRoles, children }) {
+  const { user, loading } = useAuth();
+
+  if (loading) {
+    return <AuthLoadingScreen />;
+  }
+
+  if (!user) {
+    return <Navigate to="/login" replace />;
+  }
+
+  if (allowedRoles && !allowedRoles.includes(user.role)) {
+    return <Navigate to={getHomeRouteForRole(user.role)} replace />;
+  }
+
+  return children;
+}
+
+function PublicOnlyRoute({ children }) {
+  const { user, loading } = useAuth();
+
+  if (loading) {
+    return <AuthLoadingScreen />;
+  }
+
+  if (user) {
+    return <Navigate to={getHomeRouteForRole(user.role)} replace />;
+  }
+
+  return children;
+}
+
+function FallbackRedirect() {
+  const { user, loading } = useAuth();
+
+  if (loading) {
+    return <AuthLoadingScreen />;
+  }
+
+  if (!user) {
+    return <Navigate to="/login" replace />;
+  }
+
+  return <Navigate to={getHomeRouteForRole(user.role)} replace />;
+}
+
 export default function App() {
   return (
     <BrowserRouter>
-      <Navbar />
-      <Routes>
-        {/* Customer Routes */}
-        <Route path="/" element={<Home />} />
-        <Route path="/menu" element={<RestaurantMenu />} />
-        <Route path="/menu/:restaurantId" element={<RestaurantMenu />} />
-        <Route path="/checkout" element={<Checkout />} />
-        <Route path="/tracking" element={<OrderTracking />} />
-        <Route path="/tracking/:orderId" element={<OrderTracking />} />
-        <Route path="/history" element={<OrderHistory />} />
-        <Route path="/login" element={<Login />} />
-        <Route path="/register" element={<Register />} />
+      <AuthProvider>
+        <CartProvider>
+          <Navbar />
+          <Routes>
+            {/* Public Auth Routes */}
+            <Route
+              path="/login"
+              element={
+                <PublicOnlyRoute>
+                  <Login />
+                </PublicOnlyRoute>
+              }
+            />
+            <Route
+              path="/register"
+              element={
+                <PublicOnlyRoute>
+                  <Register />
+                </PublicOnlyRoute>
+              }
+            />
 
-        {/* Restaurant Owner Routes */}
-        <Route path="/owner" element={<OwnerDashboard />} />
-        <Route path="/owner/menu" element={<ManageMenu />} />
-        <Route path="/owner/orders" element={<RestaurantOrders />} />
+            {/* Customer Routes */}
+            <Route
+              path="/"
+              element={
+                <ProtectedRoute allowedRoles={["customer"]}>
+                  <Home />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/menu"
+              element={
+                <ProtectedRoute allowedRoles={["customer"]}>
+                  <RestaurantMenu />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/menu/:restaurantId"
+              element={
+                <ProtectedRoute allowedRoles={["customer"]}>
+                  <RestaurantMenu />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/checkout"
+              element={
+                <ProtectedRoute allowedRoles={["customer"]}>
+                  <Checkout />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/tracking"
+              element={
+                <ProtectedRoute allowedRoles={["customer"]}>
+                  <OrderTracking />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/tracking/:orderId"
+              element={
+                <ProtectedRoute allowedRoles={["customer"]}>
+                  <OrderTracking />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/history"
+              element={
+                <ProtectedRoute allowedRoles={["customer"]}>
+                  <OrderHistory />
+                </ProtectedRoute>
+              }
+            />
 
-        {/* Rider Routes */}
-        <Route path="/rider" element={<RiderDashboard />} />
-        <Route path="/rider/deliveries" element={<AssignedDeliveries />} />
+            {/* Restaurant Owner Routes */}
+            <Route
+              path="/owner"
+              element={
+                <ProtectedRoute allowedRoles={["restaurant"]}>
+                  <OwnerDashboard />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/owner/menu"
+              element={
+                <ProtectedRoute allowedRoles={["restaurant"]}>
+                  <ManageMenu />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/owner/orders"
+              element={
+                <ProtectedRoute allowedRoles={["restaurant"]}>
+                  <RestaurantOrders />
+                </ProtectedRoute>
+              }
+            />
 
-        {/* Admin Routes */}
-        <Route path="/admin" element={<AdminDashboard />} />
-        <Route path="/admin/onboarding" element={<AdminOnboarding />} />
-        <Route path="/admin/orders" element={<AdminOrders />} />
+            {/* Rider Routes */}
+            <Route
+              path="/rider"
+              element={
+                <ProtectedRoute allowedRoles={["rider"]}>
+                  <RiderDashboard />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/rider/deliveries"
+              element={
+                <ProtectedRoute allowedRoles={["rider"]}>
+                  <AssignedDeliveries />
+                </ProtectedRoute>
+              }
+            />
 
-        {/* Fallback for unknown paths */}
-        <Route path="*" element={<Navigate to="/" replace />} />
-      </Routes>
+            {/* Admin Routes */}
+            <Route
+              path="/admin"
+              element={
+                <ProtectedRoute allowedRoles={["admin"]}>
+                  <AdminDashboard />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/admin/onboarding"
+              element={
+                <ProtectedRoute allowedRoles={["admin"]}>
+                  <AdminOnboarding />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/admin/orders"
+              element={
+                <ProtectedRoute allowedRoles={["admin"]}>
+                  <AdminOrders />
+                </ProtectedRoute>
+              }
+            />
+
+            {/* Fallback for unknown paths */}
+            <Route path="*" element={<FallbackRedirect />} />
+          </Routes>
+        </CartProvider>
+      </AuthProvider>
     </BrowserRouter>
   );
 }

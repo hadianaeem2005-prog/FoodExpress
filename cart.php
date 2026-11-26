@@ -4,232 +4,149 @@ declare(strict_types=1);
 
 require_once __DIR__ . '/config/db.php';
 
-function resolveCurrentUser(PDO $pdo): ?array
-{
-    $sessionUserId = $_SESSION['user_id'] ?? null;
-    if (is_int($sessionUserId) && $sessionUserId > 0) {
-        $stmt = $pdo->prepare(
-            'SELECT user_id, full_name, email, phone, role, delivery_address, is_online
-             FROM users
-             WHERE user_id = :id
-             LIMIT 1'
-        );
-        $stmt->execute(['id' => $sessionUserId]);
-        $user = $stmt->fetch();
-        if ($user) {
-            return $user;
-        }
-    }
-
-    return null;
-}
-
 try {
     $pdo = getDbConnection();
     $method = $_SERVER['REQUEST_METHOD'] ?? 'GET';
 
-    if ($method === 'GET') {
-        $roleParam = $_GET['role'] ?? null;
-        $user = resolveCurrentUser($pdo);
-
-        if (!$user && $roleParam === 'rider') {
-            $stmt = $pdo->prepare(
-                "SELECT u.user_id, u.full_name, u.email, u.phone, u.role, u.is_online,
-                        r.rider_id, r.zone, r.vehicle_info, r.rating
-                 FROM users u
-                 LEFT JOIN riders r ON r.user_id = u.user_id
-                 WHERE u.role = 'rider'
-                 ORDER BY u.user_id ASC
-                 LIMIT 1"
-            );
-            $stmt->execute();
-            $rider = $stmt->fetch();
-
-            if ($rider) {
-                $activeStmt = $pdo->query(
-                    "SELECT COUNT(*) AS cnt FROM orders WHERE status IN ('Confirmed', 'Preparing', 'Out for Delivery')"
-                );
-                $activeCount = (int) (($activeStmt->fetch()['cnt'] ?? 0));
-
-                $doneStmt = $pdo->prepare(
-                    "SELECT COUNT(*) AS cnt FROM orders WHERE rider_id = :rid AND status = 'Delivered'"
-                );
-                $doneStmt->execute(['rid' => (int) ($rider['rider_id'] ?? 1)]);
-                $completedCount = (int) (($doneStmt->fetch()['cnt'] ?? 0));
-
-                sendJson([
-                    'user' => $rider,
-                    'rider' => $rider,
-                    'active_deliveries' => $activeCount,
-                    'stats' => [
-                        'earnings' => 'Rs. 4,250',
-                        'earnings_sub' => 'Includes delivery fees & tips',
-                        'completed_deliveries' => $completedCount > 0 ? $completedCount : 12,
-                        'on_time_rate' => 'On-time rate: 98%',
-                        'rating' => (float) ($rider['rating'] ?? 4.9),
-                        'rating_sub' => 'Customer feedback',
-                    ],
-                ]);
-            }
-        }
-
-        if (!$user) {
-            sendJson(['authenticated' => false, 'user' => null]);
-        }
-
-        sendJson(['authenticated' => true, 'user' => $user]);
+    if ($method !== 'POST') {
+        sendJson(['error' => 'Method not allowed'], 405);
     }
 
-    if ($method === 'POST') {
-        $body = readJsonBody();
-        $action = trim((string) ($body['action'] ?? 'login'));
+    $user = requireAuth($pdo, ['customer']);
+    $body = readJsonBody();
+    $action = trim((string) ($body['action'] ?? 'place_order'));
 
-        if ($action === 'logout') {
-            $_SESSION = [];
-            if (ini_get('session.use_cookies')) {
-                $params = session_get_cookie_params();
-                setcookie(
-                    session_name(),
-                    '',
-                    time() - 42000,
-                    $params['path'],
-                    $params['domain'],
-                    (bool) $params['secure'],
-                    (bool) $params['httponly']
-                );
-            }
-            session_destroy();
-            sendJson(['ok' => true, 'message' => 'Logged out']);
+    if ($action !== 'place_order') {
+        sendJson(['error' => 'Unsupported cart action'], 400);
+    }
+
+    $items = $body['items'] ?? [];
+    if (!is_array($items) || count($items) === 0) {
+        sendJson(['error' => 'Your cart is empty'], 400);
+    }
+
+    $deliveryAddress = trim((string) ($body['delivery_address'] ?? $user['delivery_address'] ?? ''));
+    if ($deliveryAddress === '') {
+        sendJson(['error' => 'Delivery address is required'], 400);
+    }
+
+    $paymentMethod = trim((string) ($body['payment_method'] ?? 'Cash on Delivery'));
+    $restaurantId = isset($body['restaurant_id']) ? (int) $body['restaurant_id'] : 0;
+
+    $itemIds = [];
+    $qtyByItemId = [];
+    foreach ($items as $entry) {
+        if (!is_array($entry)) {
+            continue;
         }
-
-        if ($action === 'register') {
-            $fullName = trim((string) ($body['full_name'] ?? $body['name'] ?? ''));
-            $email = strtolower(trim((string) ($body['email'] ?? '')));
-            $phone = trim((string) ($body['phone'] ?? ''));
-            $password = (string) ($body['password'] ?? '');
-            $role = trim((string) ($body['role'] ?? 'customer'));
-            $address = trim((string) ($body['delivery_address'] ?? $body['address'] ?? 'Lahore'));
-
-            $allowedRoles = ['customer', 'restaurant', 'rider'];
-            if (!in_array($role, $allowedRoles, true)) {
-                $role = 'customer';
-            }
-
-            if ($fullName === '' || $email === '' || $password === '') {
-                sendJson(['error' => 'Full name, email, and password are required'], 400);
-            }
-
-            $checkStmt = $pdo->prepare('SELECT user_id FROM users WHERE email = :email LIMIT 1');
-            $checkStmt->execute(['email' => $email]);
-            if ($checkStmt->fetch()) {
-                sendJson(['error' => 'An account with this email already exists'], 409);
-            }
-
-            $hash = password_hash($password, PASSWORD_DEFAULT);
-            $insertStmt = $pdo->prepare(
-                'INSERT INTO users (full_name, email, phone, password_hash, role, delivery_address, is_online)
-                 VALUES (:full_name, :email, :phone, :password_hash, :role, :delivery_address, 1)'
-            );
-            $insertStmt->execute([
-                'full_name' => $fullName,
-                'email' => $email,
-                'phone' => $phone !== '' ? $phone : '0300-0000000',
-                'password_hash' => $hash,
-                'role' => $role,
-                'delivery_address' => $address !== '' ? $address : 'Lahore',
-            ]);
-
-            $newUserId = (int) $pdo->lastInsertId();
-
-            if ($role === 'rider') {
-                $riderStmt = $pdo->prepare(
-                    "INSERT INTO riders (user_id, zone, vehicle_info, rating, is_online, approval_status)
-                     VALUES (:user_id, 'Gulberg III, Lahore', 'Honda CD-70', 4.9, 1, 'Pending')"
-                );
-                $riderStmt->execute(['user_id' => $newUserId]);
-            }
-
-            $_SESSION['user_id'] = $newUserId;
-
-            sendJson([
-                'ok' => true,
-                'message' => 'Account created successfully',
-                'user' => [
-                    'user_id' => $newUserId,
-                    'full_name' => $fullName,
-                    'email' => $email,
-                    'role' => $role,
-                    'delivery_address' => $address,
-                ],
-            ], 201);
+        $itemId = (int) ($entry['item_id'] ?? $entry['id'] ?? 0);
+        $qty = max(1, (int) ($entry['qty'] ?? $entry['quantity'] ?? 1));
+        if ($itemId > 0) {
+            $itemIds[] = $itemId;
+            $qtyByItemId[$itemId] = ($qtyByItemId[$itemId] ?? 0) + $qty;
         }
+    }
 
-        // Default action: login
-        $email = strtolower(trim((string) ($body['email'] ?? '')));
-        $password = (string) ($body['password'] ?? '');
+    if (count($itemIds) === 0) {
+        sendJson(['error' => 'No valid menu items provided'], 400);
+    }
 
-        if ($email === '' || $password === '') {
-            sendJson(['error' => 'Email and password are required'], 400);
+    $placeholders = implode(',', array_fill(0, count($itemIds), '?'));
+    $menuStmt = $pdo->prepare(
+        "SELECT item_id, restaurant_id, price, is_available
+         FROM menu_items
+         WHERE item_id IN ({$placeholders})"
+    );
+    $menuStmt->execute(array_values(array_unique($itemIds)));
+    $dbItems = $menuStmt->fetchAll();
+
+    if (count($dbItems) === 0) {
+        sendJson(['error' => 'Selected menu items were not found'], 404);
+    }
+
+    $resolvedRestaurantId = $restaurantId > 0 ? $restaurantId : (int) $dbItems[0]['restaurant_id'];
+    $resStmt = $pdo->prepare(
+        'SELECT restaurant_id, delivery_fee FROM restaurants WHERE restaurant_id = :id LIMIT 1'
+    );
+    $resStmt->execute(['id' => $resolvedRestaurantId]);
+    $restaurant = $resStmt->fetch();
+    if (!$restaurant) {
+        sendJson(['error' => 'Selected restaurant not found'], 404);
+    }
+
+    $subtotal = 0;
+    $orderLines = [];
+    foreach ($dbItems as $dbItem) {
+        $id = (int) $dbItem['item_id'];
+        $qty = $qtyByItemId[$id] ?? 0;
+        if ($qty <= 0) {
+            continue;
         }
+        $unitPrice = (int) $dbItem['price'];
+        $subtotal += $unitPrice * $qty;
+        $orderLines[] = [
+            'item_id' => $id,
+            'quantity' => $qty,
+            'unit_price' => $unitPrice,
+        ];
+    }
 
-        $stmt = $pdo->prepare(
-            'SELECT user_id, full_name, email, phone, password_hash, role, delivery_address, is_online
-             FROM users
-             WHERE email = :email
-             LIMIT 1'
+    $deliveryFee = (int) ($restaurant['delivery_fee'] ?? 150);
+    $totalAmount = $subtotal + $deliveryFee;
+
+    $pdo->beginTransaction();
+    try {
+        $orderStmt = $pdo->prepare(
+            "INSERT INTO orders (
+                customer_id, restaurant_id, rider_id, delivery_address,
+                payment_method, subtotal, delivery_fee, total_amount, status
+             )
+             VALUES (
+                :customer_id, :restaurant_id, NULL, :delivery_address,
+                :payment_method, :subtotal, :delivery_fee, :total_amount, 'Placed'
+             )"
         );
-        $stmt->execute(['email' => $email]);
-        $user = $stmt->fetch();
-
-        $validPassword = false;
-        if ($user) {
-            if (password_verify($password, (string) $user['password_hash'])) {
-                $validPassword = true;
-            } elseif ($user['password_hash'] === 'dev_hash_123' && $password !== '') {
-                // Allows seeded test accounts to log in during local development
-                $validPassword = true;
-            }
-        }
-
-        if (!$user || !$validPassword) {
-            sendJson(['error' => 'Invalid email or password'], 401);
-        }
-
-        $_SESSION['user_id'] = (int) $user['user_id'];
-        unset($user['password_hash']);
-
-        sendJson([
-            'ok' => true,
-            'message' => 'Login successful',
-            'user' => $user,
+        $orderStmt->execute([
+            'customer_id' => $user['user_id'],
+            'restaurant_id' => $resolvedRestaurantId,
+            'delivery_address' => $deliveryAddress,
+            'payment_method' => $paymentMethod !== '' ? $paymentMethod : 'Cash on Delivery',
+            'subtotal' => $subtotal,
+            'delivery_fee' => $deliveryFee,
+            'total_amount' => $totalAmount,
         ]);
+
+        $orderId = (int) $pdo->lastInsertId();
+
+        $lineStmt = $pdo->prepare(
+            'INSERT INTO order_items (order_id, item_id, quantity, unit_price)
+             VALUES (:order_id, :item_id, :quantity, :unit_price)'
+        );
+        foreach ($orderLines as $line) {
+            $lineStmt->execute([
+                'order_id' => $orderId,
+                'item_id' => $line['item_id'],
+                'quantity' => $line['quantity'],
+                'unit_price' => $line['unit_price'],
+            ]);
+        }
+
+        $pdo->commit();
+    } catch (Throwable $inner) {
+        if ($pdo->inTransaction()) {
+            $pdo->rollBack();
+        }
+        throw $inner;
     }
 
-    if ($method === 'PATCH') {
-        $body = readJsonBody();
-        $isOnline = isset($body['is_online']) ? (int) (bool) $body['is_online'] : 1;
-
-        $user = resolveCurrentUser($pdo);
-        $targetUserId = $user ? (int) $user['user_id'] : null;
-
-        if ($targetUserId) {
-            $stmt = $pdo->prepare('UPDATE users SET is_online = :is_online WHERE user_id = :id');
-            $stmt->execute(['is_online' => $isOnline, 'id' => $targetUserId]);
-
-            $riderStmt = $pdo->prepare('UPDATE riders SET is_online = :is_online WHERE user_id = :id');
-            $riderStmt->execute(['is_online' => $isOnline, 'id' => $targetUserId]);
-        } else {
-            $pdo->prepare("UPDATE riders SET is_online = :is_online ORDER BY rider_id ASC LIMIT 1")
-                ->execute(['is_online' => $isOnline]);
-        }
-
-        sendJson([
-            'ok' => true,
-            'is_online' => $isOnline,
-        ]);
-    }
-
-    sendJson(['error' => 'Method not allowed'], 405);
+    sendJson([
+        'ok' => true,
+        'order_id' => $orderId,
+        'subtotal' => $subtotal,
+        'delivery_fee' => $deliveryFee,
+        'total_amount' => $totalAmount,
+        'status' => 'Placed',
+    ], 201);
 } catch (Throwable $e) {
     sendJson(['error' => 'Database error', 'message' => $e->getMessage()], 500);
 }

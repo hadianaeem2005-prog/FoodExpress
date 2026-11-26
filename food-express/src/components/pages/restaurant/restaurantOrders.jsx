@@ -1,4 +1,4 @@
-import React, { useEffect, useState, useCallback } from 'react';
+import { useEffect, useState, useCallback } from 'react';
 import { ArrowLeft, Check, XCircle, ChefHat, Bike, Clock, RefreshCw } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { apiFetch } from '../../../api/client';
@@ -70,8 +70,27 @@ export default function RestaurantOrders() {
   }, []);
 
   useEffect(() => {
-    loadOrders();
-  }, [loadOrders]);
+    let active = true;
+    async function init() {
+      try {
+        const data = await apiFetch('/orders.php?scope=restaurant');
+        const list = Array.isArray(data) ? data : data?.orders || data?.data || [];
+        if (active) {
+          setOrders(Array.isArray(list) ? list.map(normalizeOrder) : []);
+        }
+      } catch (err) {
+        if (active) {
+          setErrorMsg(`Failed to load restaurant orders from database: ${err.message}`);
+        }
+      } finally {
+        if (active) setLoading(false);
+      }
+    }
+    init();
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const updateOrderStatus = async (order, nextStatus) => {
     setNotice('');

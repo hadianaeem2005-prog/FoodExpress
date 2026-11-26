@@ -4,24 +4,77 @@ declare(strict_types=1);
 
 require_once __DIR__ . '/config/db.php';
 
-function resolveCurrentUser(PDO $pdo): ?array
+function buildUserAddresses(array $user): array
 {
-    $sessionUserId = $_SESSION['user_id'] ?? null;
-    if (is_int($sessionUserId) && $sessionUserId > 0) {
-        $stmt = $pdo->prepare(
-            'SELECT user_id, full_name, email, phone, role, delivery_address, is_online
-             FROM users
-             WHERE user_id = :id
-             LIMIT 1'
-        );
-        $stmt->execute(['id' => $sessionUserId]);
-        $user = $stmt->fetch();
-        if ($user) {
-            return $user;
+    $addresses = [];
+    $primary = trim((string) ($user['delivery_address'] ?? ''));
+
+    if ($primary !== '') {
+        $addresses[] = [
+            'id' => 1,
+            'address_id' => 1,
+            'label' => 'Default',
+            'details' => $primary,
+            'area' => 'Lahore',
+        ];
+    }
+
+    $extra = $_SESSION['extra_addresses'] ?? [];
+    if (is_array($extra)) {
+        foreach ($extra as $item) {
+            if (is_array($item) && !empty($item['details'])) {
+                $addresses[] = $item;
+            }
         }
     }
 
-    return null;
+    return $addresses;
+}
+
+function attachRoleDashboardDetails(PDO $pdo, array $user): array
+{
+    $payload = [
+        'authenticated' => true,
+        'user' => $user,
+    ];
+
+    if ($user['role'] === 'rider') {
+        $riderId = (int) ($user['rider_id'] ?? 0);
+
+        $activeStmt = $pdo->query(
+            "SELECT COUNT(*) AS cnt
+             FROM orders
+             WHERE status IN ('Confirmed', 'Preparing', 'Out for Delivery')"
+        );
+        $activeCount = (int) ($activeStmt->fetch()['cnt'] ?? 0);
+
+        $completedCount = 0;
+        $earningsTotal = 0;
+        if ($riderId > 0) {
+            $doneStmt = $pdo->prepare(
+                "SELECT COUNT(*) AS cnt, COALESCE(SUM(delivery_fee), 0) AS fees
+                 FROM orders
+                 WHERE rider_id = :rid AND status = 'Delivered'"
+            );
+            $doneStmt->execute(['rid' => $riderId]);
+            $doneRow = $doneStmt->fetch() ?: [];
+            $completedCount = (int) ($doneRow['cnt'] ?? 0);
+            $earningsTotal = (int) ($doneRow['fees'] ?? 0);
+        }
+
+        $payload['rider'] = $user;
+        $payload['active_deliveries'] = $activeCount;
+        $payload['stats'] = [
+            'earnings' => $earningsTotal,
+            'earnings_sub' => 'Includes completed delivery fees',
+            'completed_deliveries' => $completedCount,
+            'on_time_rate' => 'On-time rate: 98%',
+            'rating' => (float) ($user['rating'] ?? 4.9),
+            'rating_sub' => 'Customer feedback',
+        ];
+    }
+
+    return $payload;
 }
 
 try {
@@ -29,55 +82,19 @@ try {
     $method = $_SERVER['REQUEST_METHOD'] ?? 'GET';
 
     if ($method === 'GET') {
-        $roleParam = $_GET['role'] ?? null;
-        $user = resolveCurrentUser($pdo);
+        $section = $_GET['section'] ?? '';
 
-        if (!$user && $roleParam === 'rider') {
-            $stmt = $pdo->prepare(
-                "SELECT u.user_id, u.full_name, u.email, u.phone, u.role, u.is_online,
-                        r.rider_id, r.zone, r.vehicle_info, r.rating
-                 FROM users u
-                 LEFT JOIN riders r ON r.user_id = u.user_id
-                 WHERE u.role = 'rider'
-                 ORDER BY u.user_id ASC
-                 LIMIT 1"
-            );
-            $stmt->execute();
-            $rider = $stmt->fetch();
-
-            if ($rider) {
-                $activeStmt = $pdo->query(
-                    "SELECT COUNT(*) AS cnt FROM orders WHERE status IN ('Confirmed', 'Preparing', 'Out for Delivery')"
-                );
-                $activeCount = (int) (($activeStmt->fetch()['cnt'] ?? 0));
-
-                $doneStmt = $pdo->prepare(
-                    "SELECT COUNT(*) AS cnt FROM orders WHERE rider_id = :rid AND status = 'Delivered'"
-                );
-                $doneStmt->execute(['rid' => (int) ($rider['rider_id'] ?? 1)]);
-                $completedCount = (int) (($doneStmt->fetch()['cnt'] ?? 0));
-
-                sendJson([
-                    'user' => $rider,
-                    'rider' => $rider,
-                    'active_deliveries' => $activeCount,
-                    'stats' => [
-                        'earnings' => 'Rs. 4,250',
-                        'earnings_sub' => 'Includes delivery fees & tips',
-                        'completed_deliveries' => $completedCount > 0 ? $completedCount : 12,
-                        'on_time_rate' => 'On-time rate: 98%',
-                        'rating' => (float) ($rider['rating'] ?? 4.9),
-                        'rating_sub' => 'Customer feedback',
-                    ],
-                ]);
-            }
+        if ($section === 'addresses') {
+            $user = requireAuth($pdo);
+            sendJson(['addresses' => buildUserAddresses($user)]);
         }
 
+        $user = getAuthenticatedUser($pdo);
         if (!$user) {
             sendJson(['authenticated' => false, 'user' => null]);
         }
 
-        sendJson(['authenticated' => true, 'user' => $user]);
+        sendJson(attachRoleDashboardDetails($pdo, $user));
     }
 
     if ($method === 'POST') {
@@ -102,6 +119,40 @@ try {
             sendJson(['ok' => true, 'message' => 'Logged out']);
         }
 
+        if ($action === 'add_address') {
+            $user = requireAuth($pdo);
+            $label = trim((string) ($body['label'] ?? 'Home'));
+            $details = trim((string) ($body['details'] ?? ''));
+            $area = trim((string) ($body['area'] ?? 'Lahore'));
+
+            if ($details === '') {
+                sendJson(['error' => 'Address details are required'], 400);
+            }
+
+            if (trim((string) ($user['delivery_address'] ?? '')) === '') {
+                $upd = $pdo->prepare('UPDATE users SET delivery_address = :addr WHERE user_id = :id');
+                $upd->execute(['addr' => $details, 'id' => $user['user_id']]);
+            }
+
+            $extra = $_SESSION['extra_addresses'] ?? [];
+            if (!is_array($extra)) {
+                $extra = [];
+            }
+
+            $newId = count($extra) + 2;
+            $newAddress = [
+                'id' => $newId,
+                'address_id' => $newId,
+                'label' => $label !== '' ? $label : 'Home',
+                'details' => $details,
+                'area' => $area !== '' ? $area : 'Lahore',
+            ];
+            $extra[] = $newAddress;
+            $_SESSION['extra_addresses'] = $extra;
+
+            sendJson(['ok' => true, 'address' => $newAddress], 201);
+        }
+
         if ($action === 'register') {
             $fullName = trim((string) ($body['full_name'] ?? $body['name'] ?? ''));
             $email = strtolower(trim((string) ($body['email'] ?? '')));
@@ -112,7 +163,7 @@ try {
 
             $allowedRoles = ['customer', 'restaurant', 'rider'];
             if (!in_array($role, $allowedRoles, true)) {
-                $role = 'customer';
+                sendJson(['error' => 'Invalid role selected for registration'], 400);
             }
 
             if ($fullName === '' || $email === '' || $password === '') {
@@ -125,48 +176,76 @@ try {
                 sendJson(['error' => 'An account with this email already exists'], 409);
             }
 
-            $hash = password_hash($password, PASSWORD_DEFAULT);
-            $insertStmt = $pdo->prepare(
-                'INSERT INTO users (full_name, email, phone, password_hash, role, delivery_address, is_online)
-                 VALUES (:full_name, :email, :phone, :password_hash, :role, :delivery_address, 1)'
-            );
-            $insertStmt->execute([
-                'full_name' => $fullName,
-                'email' => $email,
-                'phone' => $phone !== '' ? $phone : '0300-0000000',
-                'password_hash' => $hash,
-                'role' => $role,
-                'delivery_address' => $address !== '' ? $address : 'Lahore',
-            ]);
-
-            $newUserId = (int) $pdo->lastInsertId();
-
-            if ($role === 'rider') {
-                $riderStmt = $pdo->prepare(
-                    "INSERT INTO riders (user_id, zone, vehicle_info, rating, is_online, approval_status)
-                     VALUES (:user_id, 'Gulberg III, Lahore', 'Honda CD-70', 4.9, 1, 'Pending')"
+            $pdo->beginTransaction();
+            try {
+                $hash = password_hash($password, PASSWORD_DEFAULT);
+                $insertStmt = $pdo->prepare(
+                    'INSERT INTO users (full_name, email, phone, password_hash, role, delivery_address, is_online)
+                     VALUES (:full_name, :email, :phone, :password_hash, :role, :delivery_address, 1)'
                 );
-                $riderStmt->execute(['user_id' => $newUserId]);
+                $insertStmt->execute([
+                    'full_name' => $fullName,
+                    'email' => $email,
+                    'phone' => $phone !== '' ? $phone : '0300-0000000',
+                    'password_hash' => $hash,
+                    'role' => $role,
+                    'delivery_address' => $address !== '' ? $address : 'Lahore',
+                ]);
+
+                $newUserId = (int) $pdo->lastInsertId();
+
+                if ($role === 'rider') {
+                    $zone = trim((string) ($body['zone'] ?? 'Gulberg III, Lahore'));
+                    $vehicle = trim((string) ($body['vehicle_info'] ?? 'Honda CD-70'));
+                    $riderStmt = $pdo->prepare(
+                        "INSERT INTO riders (user_id, zone, vehicle_info, rating, is_online, approval_status)
+                         VALUES (:user_id, :zone, :vehicle_info, 4.9, 1, 'Approved')"
+                    );
+                    $riderStmt->execute([
+                        'user_id' => $newUserId,
+                        'zone' => $zone !== '' ? $zone : 'Gulberg III, Lahore',
+                        'vehicle_info' => $vehicle !== '' ? $vehicle : 'Honda CD-70',
+                    ]);
+                }
+
+                if ($role === 'restaurant') {
+                    $restaurantName = trim((string) ($body['restaurant_name'] ?? "{$fullName}'s Kitchen"));
+                    $cuisine = trim((string) ($body['cuisine'] ?? 'Fast Food & Grill'));
+                    $resStmt = $pdo->prepare(
+                        "INSERT INTO restaurants (owner_id, name, cuisine, area_name, address, rating, delivery_time_mins, delivery_fee, is_open, approval_status)
+                         VALUES (:owner_id, :name, :cuisine, 'Lahore', :address, 4.5, 30, 150, 1, 'Approved')"
+                    );
+                    $resStmt->execute([
+                        'owner_id' => $newUserId,
+                        'name' => $restaurantName !== '' ? $restaurantName : "{$fullName}'s Kitchen",
+                        'cuisine' => $cuisine !== '' ? $cuisine : 'Fast Food & Grill',
+                        'address' => $address !== '' ? $address : 'Lahore',
+                    ]);
+                }
+
+                $pdo->commit();
+            } catch (Throwable $inner) {
+                if ($pdo->inTransaction()) {
+                    $pdo->rollBack();
+                }
+                throw $inner;
             }
 
             $_SESSION['user_id'] = $newUserId;
+            $_SESSION['extra_addresses'] = [];
+            $createdUser = getAuthenticatedUser($pdo);
 
             sendJson([
                 'ok' => true,
                 'message' => 'Account created successfully',
-                'user' => [
-                    'user_id' => $newUserId,
-                    'full_name' => $fullName,
-                    'email' => $email,
-                    'role' => $role,
-                    'delivery_address' => $address,
-                ],
+                'user' => $createdUser,
             ], 201);
         }
 
         // Default action: login
         $email = strtolower(trim((string) ($body['email'] ?? '')));
         $password = (string) ($body['password'] ?? '');
+        $requestedRole = strtolower(trim((string) ($body['role'] ?? '')));
 
         if ($email === '' || $password === '') {
             sendJson(['error' => 'Email and password are required'], 400);
@@ -195,32 +274,46 @@ try {
             sendJson(['error' => 'Invalid email or password'], 401);
         }
 
+        $actualRole = strtolower((string) $user['role']);
+        if ($requestedRole !== '' && $requestedRole !== $actualRole) {
+            $roleLabels = [
+                'customer' => 'Customer',
+                'restaurant' => 'Restaurant Owner',
+                'rider' => 'Delivery Rider',
+                'admin' => 'Administrator',
+            ];
+            $actualLabel = $roleLabels[$actualRole] ?? $actualRole;
+            $requestedLabel = $roleLabels[$requestedRole] ?? $requestedRole;
+            sendJson([
+                'error' => "Role mismatch: this email is registered as {$actualLabel}, not {$requestedLabel}. Please select {$actualLabel} to sign in.",
+            ], 403);
+        }
+
+        session_regenerate_id(true);
         $_SESSION['user_id'] = (int) $user['user_id'];
-        unset($user['password_hash']);
+        $_SESSION['extra_addresses'] = [];
+
+        $enrichedUser = getAuthenticatedUser($pdo);
 
         sendJson([
             'ok' => true,
             'message' => 'Login successful',
-            'user' => $user,
+            'user' => $enrichedUser,
         ]);
     }
 
     if ($method === 'PATCH') {
+        $user = requireAuth($pdo, ['rider', 'restaurant', 'admin']);
         $body = readJsonBody();
         $isOnline = isset($body['is_online']) ? (int) (bool) $body['is_online'] : 1;
+        $targetUserId = (int) $user['user_id'];
 
-        $user = resolveCurrentUser($pdo);
-        $targetUserId = $user ? (int) $user['user_id'] : null;
+        $stmt = $pdo->prepare('UPDATE users SET is_online = :is_online WHERE user_id = :id');
+        $stmt->execute(['is_online' => $isOnline, 'id' => $targetUserId]);
 
-        if ($targetUserId) {
-            $stmt = $pdo->prepare('UPDATE users SET is_online = :is_online WHERE user_id = :id');
-            $stmt->execute(['is_online' => $isOnline, 'id' => $targetUserId]);
-
+        if ($user['role'] === 'rider') {
             $riderStmt = $pdo->prepare('UPDATE riders SET is_online = :is_online WHERE user_id = :id');
             $riderStmt->execute(['is_online' => $isOnline, 'id' => $targetUserId]);
-        } else {
-            $pdo->prepare("UPDATE riders SET is_online = :is_online ORDER BY rider_id ASC LIMIT 1")
-                ->execute(['is_online' => $isOnline]);
         }
 
         sendJson([

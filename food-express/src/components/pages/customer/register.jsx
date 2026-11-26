@@ -1,16 +1,39 @@
-import React, { useState } from 'react';
-import { User, Mail, Phone, MapPin, Lock, ArrowRight } from 'lucide-react';
+import { useState } from 'react';
+import {
+  User,
+  Mail,
+  Phone,
+  MapPin,
+  Lock,
+  ArrowRight,
+  ShoppingBag,
+  Store,
+  Bike,
+} from 'lucide-react';
 import { Link, useNavigate } from 'react-router-dom';
-import { apiFetch } from '../../../api/client';
+import { getHomeRouteForRole, useAuth } from '../../../context/authStore';
 import '../../../index.css';
+
+const REGISTER_ROLES = [
+  { value: 'customer', label: 'Customer', icon: ShoppingBag },
+  { value: 'restaurant', label: 'Restaurant Owner', icon: Store },
+  { value: 'rider', label: 'Delivery Rider', icon: Bike },
+];
 
 export default function Register() {
   const navigate = useNavigate();
+  const { register } = useAuth();
+
+  const [role, setRole] = useState('customer');
   const [formData, setFormData] = useState({
     fullName: '',
     email: '',
     phone: '',
     address: '',
+    restaurantName: '',
+    cuisine: 'Fast Food & Grill',
+    zone: 'Gulberg III, Lahore',
+    vehicleInfo: 'Honda CD-70',
     password: '',
     confirmPassword: '',
   });
@@ -35,27 +58,25 @@ export default function Register() {
 
     setSubmitting(true);
     try {
-      await apiFetch('/me.php', {
-        method: 'POST',
-        body: JSON.stringify({
-          action: 'register',
-          role: 'customer',
-          full_name: formData.fullName.trim(),
-          email: formData.email.trim(),
-          phone: formData.phone.trim(),
-          address: formData.address.trim(),
-          password: formData.password,
-        }),
+      const res = await register({
+        role,
+        full_name: formData.fullName.trim(),
+        email: formData.email.trim(),
+        phone: formData.phone.trim(),
+        address: formData.address.trim() || 'Lahore',
+        restaurant_name: formData.restaurantName.trim(),
+        cuisine: formData.cuisine.trim(),
+        zone: formData.zone.trim(),
+        vehicle_info: formData.vehicleInfo.trim(),
+        password: formData.password,
       });
-      setFeedback({
-        type: 'success',
-        text: `Account created for ${formData.fullName.trim()}. Redirecting to sign in...`,
-      });
-      setTimeout(() => navigate('/login'), 500);
+
+      const actualRole = res?.user?.role || role;
+      navigate(getHomeRouteForRole(actualRole), { replace: true });
     } catch (err) {
       setFeedback({
         type: 'error',
-        text: err?.message || 'Could not create account in database. Check backend response.',
+        text: err?.message || 'Could not create account. Please check your details.',
       });
     } finally {
       setSubmitting(false);
@@ -65,15 +86,15 @@ export default function Register() {
   return (
     <div style={styles.container}>
       <div style={styles.card}>
-        <Link to="/" style={styles.brandLogo}>
+        <div style={styles.brandLogo}>
           Food <span style={{ color: 'var(--primary)' }}>Express</span>
-        </Link>
+        </div>
 
         <h1 style={styles.title}>
           Create <span style={{ color: 'var(--primary)' }}>Account</span>
         </h1>
         <p style={styles.subtitle}>
-          Join FoodExpress to discover top restaurants and fast delivery
+          Choose your role and create your FoodExpress account
         </p>
 
         {feedback && (
@@ -88,6 +109,33 @@ export default function Register() {
         )}
 
         <form onSubmit={handleSubmit} style={styles.form}>
+          <div style={styles.inputGroup}>
+            <label style={styles.label}>Account Role</label>
+            <div style={styles.roleRow}>
+              {REGISTER_ROLES.map((opt) => {
+                const Icon = opt.icon;
+                const active = role === opt.value;
+                return (
+                  <button
+                    key={opt.value}
+                    type="button"
+                    onClick={() => setRole(opt.value)}
+                    style={{
+                      ...styles.roleBtn,
+                      borderColor: active ? 'var(--primary)' : 'var(--border-color)',
+                      backgroundColor: active
+                        ? 'rgba(204, 255, 0, 0.14)'
+                        : 'var(--bg-dark)',
+                      color: active ? 'var(--primary)' : 'var(--text-main)',
+                    }}
+                  >
+                    <Icon size={15} /> {opt.label}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
           <div style={styles.inputGroup}>
             <label style={styles.label}>Full Name</label>
             <div style={styles.inputWrapper}>
@@ -133,8 +181,75 @@ export default function Register() {
             </div>
           </div>
 
+          {role === 'restaurant' && (
+            <>
+              <div style={styles.inputGroup}>
+                <label style={styles.label}>Restaurant Name</label>
+                <div style={styles.inputWrapper}>
+                  <Store size={18} color="#9CA3AF" />
+                  <input
+                    type="text"
+                    required
+                    placeholder="e.g., Spice Kitchen"
+                    value={formData.restaurantName}
+                    onChange={handleChange('restaurantName')}
+                    style={styles.input}
+                  />
+                </div>
+              </div>
+              <div style={styles.inputGroup}>
+                <label style={styles.label}>Cuisine Type</label>
+                <div style={styles.inputWrapper}>
+                  <input
+                    type="text"
+                    required
+                    placeholder="e.g., Fast Food & Pizza"
+                    value={formData.cuisine}
+                    onChange={handleChange('cuisine')}
+                    style={styles.input}
+                  />
+                </div>
+              </div>
+            </>
+          )}
+
+          {role === 'rider' && (
+            <>
+              <div style={styles.inputGroup}>
+                <label style={styles.label}>Delivery Zone</label>
+                <div style={styles.inputWrapper}>
+                  <MapPin size={18} color="#9CA3AF" />
+                  <input
+                    type="text"
+                    required
+                    placeholder="e.g., Gulberg III, Lahore"
+                    value={formData.zone}
+                    onChange={handleChange('zone')}
+                    style={styles.input}
+                  />
+                </div>
+              </div>
+              <div style={styles.inputGroup}>
+                <label style={styles.label}>Vehicle Info</label>
+                <div style={styles.inputWrapper}>
+                  <Bike size={18} color="#9CA3AF" />
+                  <input
+                    type="text"
+                    required
+                    placeholder="e.g., Honda CD-70"
+                    value={formData.vehicleInfo}
+                    onChange={handleChange('vehicleInfo')}
+                    style={styles.input}
+                  />
+                </div>
+              </div>
+            </>
+          )}
+
           <div style={styles.inputGroup}>
-            <label style={styles.label}>Default Delivery Address</label>
+            <label style={styles.label}>
+              {role === 'restaurant' ? 'Restaurant Address' : 'Address'}
+            </label>
             <div style={styles.inputWrapper}>
               <MapPin size={18} color="#9CA3AF" />
               <input
@@ -195,17 +310,19 @@ export default function Register() {
 }
 
 const styles = {
-  container: { minHeight: '100vh', backgroundColor: 'var(--bg-dark)', color: 'var(--text-main)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '30px 20px' },
-  card: { width: '100%', maxWidth: '460px', backgroundColor: 'var(--bg-card)', border: '1px solid var(--border-color)', borderRadius: '20px', padding: '32px' },
-  brandLogo: { display: 'inline-block', fontSize: '20px', fontWeight: '800', color: 'var(--text-main)', textDecoration: 'none', marginBottom: '18px' },
-  title: { fontSize: '28px', fontWeight: '800', margin: '0 0 6px 0' },
-  subtitle: { fontSize: '14px', color: 'var(--text-muted)', margin: '0 0 22px 0' },
+  container: { minHeight: 'calc(100vh - 60px)', backgroundColor: 'var(--bg-dark)', color: 'var(--text-main)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '30px 20px' },
+  card: { width: '100%', maxWidth: '500px', backgroundColor: 'var(--bg-card)', border: '1px solid var(--border-color)', borderRadius: '20px', padding: '32px' },
+  brandLogo: { display: 'inline-block', fontSize: '20px', fontWeight: '800', color: 'var(--text-main)', marginBottom: '12px' },
+  title: { fontSize: '26px', fontWeight: '800', margin: '0 0 6px 0' },
+  subtitle: { fontSize: '13px', color: 'var(--text-muted)', margin: '0 0 20px 0' },
   feedbackBox: { padding: '12px 14px', borderRadius: '12px', fontSize: '13px', marginBottom: '18px', border: '1px solid' },
   errorBox: { backgroundColor: 'rgba(255, 107, 107, 0.12)', borderColor: 'rgba(255, 107, 107, 0.4)', color: '#FF8585' },
   successBox: { backgroundColor: 'rgba(204, 255, 0, 0.12)', borderColor: 'rgba(204, 255, 0, 0.4)', color: 'var(--primary)' },
   form: { display: 'flex', flexDirection: 'column', gap: '14px' },
   inputGroup: { display: 'flex', flexDirection: 'column', gap: '6px' },
   label: { fontSize: '13px', fontWeight: '600', color: 'var(--text-muted)' },
+  roleRow: { display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: '8px' },
+  roleBtn: { display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: '6px', padding: '10px 8px', borderRadius: '10px', border: '1px solid', fontSize: '12px', fontWeight: '700', cursor: 'pointer' },
   inputWrapper: { display: 'flex', alignItems: 'center', gap: '10px', backgroundColor: 'var(--bg-dark)', border: '1px solid var(--border-color)', borderRadius: '10px', padding: '0 12px' },
   input: { flex: 1, background: 'transparent', border: 'none', color: 'var(--text-main)', padding: '11px 0', fontSize: '14px', outline: 'none' },
   submitBtn: { display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: '8px', backgroundColor: 'var(--primary)', color: '#000', border: 'none', borderRadius: '12px', padding: '13px', fontSize: '15px', fontWeight: '800', cursor: 'pointer', marginTop: '6px' },

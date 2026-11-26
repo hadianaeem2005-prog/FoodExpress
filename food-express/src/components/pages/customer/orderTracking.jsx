@@ -1,4 +1,4 @@
-import React, { useEffect, useState, useCallback } from 'react';
+import { useEffect, useState, useCallback } from 'react';
 import {
   CheckCircle2,
   Clock,
@@ -54,8 +54,8 @@ export default function OrderTracking() {
     setErrorMsg('');
     try {
       const endpoint = targetOrderId
-        ? `/orders.php?order_id=${encodeURIComponent(targetOrderId)}`
-        : '/orders.php';
+        ? `/orders.php?scope=tracking&order_id=${encodeURIComponent(targetOrderId)}`
+        : '/orders.php?scope=tracking';
       const data = await apiFetch(endpoint);
 
       const activeOrder =
@@ -87,7 +87,7 @@ export default function OrderTracking() {
         riderInitials: initials,
         riderMeta: activeOrder.rider_zone || activeOrder.vehicle_info || 'Assigned Rider',
         deliveryAddress:
-          activeOrder.delivery_address || stateData.address?.details || '—',
+          activeOrder.delivery_address || '—',
         updatedAt: activeOrder.updated_at || activeOrder.created_at || 'Live DB',
       });
     } catch (err) {
@@ -95,11 +95,60 @@ export default function OrderTracking() {
     } finally {
       setLoading(false);
     }
-  }, [targetOrderId, stateData.address?.details]);
+  }, [targetOrderId]);
 
   useEffect(() => {
-    loadTracking();
-  }, [loadTracking]);
+    let active = true;
+    async function init() {
+      try {
+        const endpoint = targetOrderId
+          ? `/orders.php?scope=tracking&order_id=${encodeURIComponent(targetOrderId)}`
+          : '/orders.php?scope=tracking';
+        const data = await apiFetch(endpoint);
+        if (!active) return;
+
+        const activeOrder =
+          data?.order ||
+          (Array.isArray(data?.orders) ? data.orders[0] : null) ||
+          (Array.isArray(data) ? data[0] : null);
+
+        if (!activeOrder) {
+          setErrorMsg('No active order found in the database.');
+          return;
+        }
+
+        const rawId = activeOrder.order_id ?? activeOrder.id;
+        const riderName = activeOrder.rider_name || 'Not assigned yet';
+        const initials = riderName
+          .split(' ')
+          .map((part) => part[0])
+          .join('')
+          .slice(0, 2)
+          .toUpperCase() || 'R';
+
+        setCurrentStep(statusToStepIndex(activeOrder.status));
+        setOrderInfo({
+          rawId,
+          code: rawId ? `ORDER #FE-${rawId}` : 'ORDER',
+          status: activeOrder.status || 'Placed',
+          eta: activeOrder.eta || activeOrder.estimated_time || '25-35 mins',
+          riderName,
+          riderInitials: initials,
+          riderMeta: activeOrder.rider_zone || activeOrder.vehicle_info || 'Assigned Rider',
+          deliveryAddress: activeOrder.delivery_address || '—',
+          updatedAt: activeOrder.updated_at || activeOrder.created_at || 'Live DB',
+        });
+      } catch (err) {
+        if (active) setErrorMsg(`Failed to load live order status: ${err.message}`);
+      } finally {
+        if (active) setLoading(false);
+      }
+    }
+    init();
+    return () => {
+      active = false;
+    };
+  }, [targetOrderId]);
 
   return (
     <div style={styles.container}>

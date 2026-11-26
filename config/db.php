@@ -3,6 +3,12 @@
 declare(strict_types=1);
 
 if (session_status() === PHP_SESSION_NONE) {
+    session_set_cookie_params([
+        'lifetime' => 0,
+        'path' => '/',
+        'httponly' => true,
+        'samesite' => 'Lax',
+    ]);
     session_start();
 }
 
@@ -65,4 +71,95 @@ function sendJson(mixed $data, int $statusCode = 200): void
     http_response_code($statusCode);
     echo json_encode($data, JSON_UNESCAPED_UNICODE);
     exit;
+}
+
+function enrichUserContext(PDO $pdo, array $user): array
+{
+    $role = (string) ($user['role'] ?? 'customer');
+    $userId = (int) ($user['user_id'] ?? 0);
+
+    if ($role === 'restaurant' && $userId > 0) {
+        $stmt = $pdo->prepare(
+            'SELECT restaurant_id, name, cuisine, area_name, approval_status
+             FROM restaurants
+             WHERE owner_id = :owner_id
+             ORDER BY restaurant_id ASC
+             LIMIT 1'
+        );
+        $stmt->execute(['owner_id' => $userId]);
+        $res = $stmt->fetch();
+        if ($res) {
+            $user['restaurant_id'] = (int) $res['restaurant_id'];
+            $user['restaurant_name'] = $res['name'];
+            $user['restaurant_approval_status'] = $res['approval_status'];
+        }
+    }
+
+    if ($role === 'rider' && $userId > 0) {
+        $stmt = $pdo->prepare(
+            'SELECT rider_id, zone, vehicle_info, rating, is_online, approval_status
+             FROM riders
+             WHERE user_id = :user_id
+             ORDER BY rider_id ASC
+             LIMIT 1'
+        );
+        $stmt->execute(['user_id' => $userId]);
+        $rider = $stmt->fetch();
+        if ($rider) {
+            $user['rider_id'] = (int) $rider['rider_id'];
+            $user['zone'] = $rider['zone'];
+            $user['vehicle_info'] = $rider['vehicle_info'];
+            $user['rating'] = (float) $rider['rating'];
+            $user['is_online'] = (int) $rider['is_online'];
+            $user['rider_approval_status'] = $rider['approval_status'];
+        }
+    }
+
+    return $user;
+}
+
+function getAuthenticatedUser(PDO $pdo): ?array
+{
+    $sessionUserId = $_SESSION['user_id'] ?? null;
+    if (!is_int($sessionUserId) && !ctype_digit((string) $sessionUserId)) {
+        return null;
+    }
+
+    $userId = (int) $sessionUserId;
+    if ($userId <= 0) {
+        return null;
+    }
+
+    $stmt = $pdo->prepare(
+        'SELECT user_id, full_name, email, phone, role, delivery_address, is_online
+         FROM users
+         WHERE user_id = :id
+         LIMIT 1'
+    );
+    $stmt->execute(['id' => $userId]);
+    $user = $stmt->fetch();
+
+    if (!$user) {
+        return null;
+    }
+
+    $user['user_id'] = (int) $user['user_id'];
+    $user['is_online'] = (int) $user['is_online'];
+    return enrichUserContext($pdo, $user);
+}
+
+function requireAuth(PDO $pdo, array $allowedRoles = []): array
+{
+    $user = getAuthenticatedUser($pdo);
+    if (!$user) {
+        sendJson(['error' => 'Authentication required. Please log in first.'], 401);
+    }
+
+    if (count($allowedRoles) > 0 && !in_array($user['role'], $allowedRoles, true)) {
+        sendJson([
+            'error' => 'Forbidden: your account role does not have access to this resource.',
+        ], 403);
+    }
+
+    return $user;
 }

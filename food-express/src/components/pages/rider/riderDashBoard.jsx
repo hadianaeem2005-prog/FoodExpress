@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Bike, DollarSign, CheckCircle, Star, MapPin, Navigation } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { apiFetch } from '../../../api/client';
@@ -22,7 +22,7 @@ export default function RiderDashboard() {
     async function loadRiderData() {
       try {
         const [meRes, deliveriesRes] = await Promise.all([
-          apiFetch('/me.php?role=rider').catch(() => null),
+          apiFetch('/me.php').catch(() => null),
           apiFetch('/orders.php?scope=rider').catch(() => []),
         ]);
 

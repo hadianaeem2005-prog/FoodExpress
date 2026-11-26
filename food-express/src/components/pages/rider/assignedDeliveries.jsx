@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { ArrowLeft, MapPin, Navigation, CheckCircle2, Package } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { apiFetch } from '../../../api/client';

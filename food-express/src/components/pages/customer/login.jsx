@@ -1,18 +1,54 @@
-import React, { useState } from 'react';
-import { Mail, Lock, ArrowRight, Eye, EyeOff } from 'lucide-react';
+import { useState } from 'react';
+import {
+  Mail,
+  Lock,
+  ArrowRight,
+  Eye,
+  EyeOff,
+  ShoppingBag,
+  Store,
+  Bike,
+  ShieldCheck,
+} from 'lucide-react';
 import { Link, useNavigate } from 'react-router-dom';
-import { apiFetch } from '../../../api/client';
+import { getHomeRouteForRole, useAuth } from '../../../context/authStore';
 import '../../../index.css';
 
-const ROLE_ROUTES = {
-  customer: '/',
-  restaurant: '/owner',
-  rider: '/rider',
-  admin: '/admin',
-};
+const ROLE_OPTIONS = [
+  {
+    value: 'customer',
+    label: 'Customer',
+    desc: 'Browse restaurants & order food',
+    icon: ShoppingBag,
+    demoEmail: 'ayesha@example.com',
+  },
+  {
+    value: 'restaurant',
+    label: 'Restaurant Owner',
+    desc: 'Manage menu & incoming orders',
+    icon: Store,
+    demoEmail: 'owner.cheezious@example.com',
+  },
+  {
+    value: 'rider',
+    label: 'Delivery Rider',
+    desc: 'Accept pickups & deliver orders',
+    icon: Bike,
+    demoEmail: 'hamza.rider@example.com',
+  },
+  {
+    value: 'admin',
+    label: 'Admin',
+    desc: 'Platform KPIs, approvals & orders',
+    icon: ShieldCheck,
+    demoEmail: 'admin@foodexpress.pk',
+  },
+];
 
 export default function Login() {
   const navigate = useNavigate();
+  const { login } = useAuth();
+
   const [role, setRole] = useState('customer');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -20,37 +56,46 @@ export default function Login() {
   const [submitting, setSubmitting] = useState(false);
   const [feedback, setFeedback] = useState(null);
 
+  const selectedRoleMeta =
+    ROLE_OPTIONS.find((item) => item.value === role) || ROLE_OPTIONS[0];
+
+  const handleSelectRole = (nextRole) => {
+    setRole(nextRole);
+    setFeedback(null);
+  };
+
+  const fillDemoCredentials = () => {
+    setEmail(selectedRoleMeta.demoEmail);
+    setPassword('123456');
+    setFeedback(null);
+  };
+
   const handleSubmit = async (e) => {
     e.preventDefault();
     setSubmitting(true);
     setFeedback(null);
 
-    const targetRoute = ROLE_ROUTES[role] || '/';
-
     try {
-      const res = await apiFetch('/me.php', {
-        method: 'POST',
-        body: JSON.stringify({
-          action: 'login',
-          role,
-          email: email.trim(),
-          password,
-        }),
+      const res = await login({
+        role,
+        email: email.trim(),
+        password,
       });
 
-      if (res?.user) {
-        localStorage.setItem('fe_user', JSON.stringify(res.user));
-      }
+      const actualRole = res?.user?.role || role;
+      const targetRoute = getHomeRouteForRole(actualRole);
 
       setFeedback({
         type: 'success',
-        text: `Signed in as ${email.trim()} (${role}). Redirecting...`,
+        text: `Signed in as ${res?.user?.full_name || email.trim()}. Opening ${selectedRoleMeta.label} portal...`,
       });
-      setTimeout(() => navigate(targetRoute), 400);
+      navigate(targetRoute, { replace: true });
     } catch (err) {
       setFeedback({
         type: 'error',
-        text: err?.message || 'Could not sign in. Check your credentials and backend connection.',
+        text:
+          err?.message ||
+          'Could not sign in. Check your role, credentials, and backend connection.',
       });
     } finally {
       setSubmitting(false);
@@ -60,14 +105,16 @@ export default function Login() {
   return (
     <div style={styles.container}>
       <div style={styles.card}>
-        <Link to="/" style={styles.brandLogo}>
+        <div style={styles.brandLogo}>
           Food <span style={{ color: 'var(--primary)' }}>Express</span>
-        </Link>
+        </div>
 
         <h1 style={styles.title}>
-          Welcome <span style={{ color: 'var(--primary)' }}>Back</span>
+          Choose Your <span style={{ color: 'var(--primary)' }}>Role</span> &amp; Sign In
         </h1>
-        <p style={styles.subtitle}>Sign in to access your FoodExpress account</p>
+        <p style={styles.subtitle}>
+          Select whether you are a Customer, Restaurant Owner, Rider, or Admin to open your dedicated dashboard
+        </p>
 
         {feedback && (
           <div
@@ -82,27 +129,59 @@ export default function Login() {
 
         <form onSubmit={handleSubmit} style={styles.form}>
           <div style={styles.fieldGroup}>
-            <label style={styles.label}>Role</label>
-            <select
-              value={role}
-              onChange={(e) => setRole(e.target.value)}
-              style={styles.select}
-            >
-              <option value="customer">Customer</option>
-              <option value="restaurant">Restaurant Owner</option>
-              <option value="rider">Delivery Rider</option>
-              <option value="admin">Administrator</option>
-            </select>
+            <label style={styles.label}>1. Select Account Role</label>
+            <div style={styles.roleGrid}>
+              {ROLE_OPTIONS.map((opt) => {
+                const Icon = opt.icon;
+                const active = role === opt.value;
+                return (
+                  <button
+                    key={opt.value}
+                    type="button"
+                    onClick={() => handleSelectRole(opt.value)}
+                    style={{
+                      ...styles.roleCard,
+                      borderColor: active ? 'var(--primary)' : 'var(--border-color)',
+                      backgroundColor: active
+                        ? 'rgba(204, 255, 0, 0.12)'
+                        : 'var(--bg-dark)',
+                    }}
+                  >
+                    <div style={styles.roleTop}>
+                      <Icon size={16} color={active ? '#CCFF00' : '#9CA3AF'} />
+                      <span
+                        style={{
+                          ...styles.roleTitle,
+                          color: active ? 'var(--primary)' : 'var(--text-main)',
+                        }}
+                      >
+                        {opt.label}
+                      </span>
+                    </div>
+                    <span style={styles.roleDesc}>{opt.desc}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          <div style={styles.demoBar}>
+            <span style={styles.demoText}>
+              Demo {selectedRoleMeta.label}: <strong>{selectedRoleMeta.demoEmail}</strong>
+            </span>
+            <button type="button" onClick={fillDemoCredentials} style={styles.demoBtn}>
+              Use Demo
+            </button>
           </div>
 
           <div style={styles.fieldGroup}>
-            <label style={styles.label}>Email Address</label>
+            <label style={styles.label}>2. Email Address</label>
             <div style={styles.inputWrapper}>
               <Mail size={16} color="#9CA3AF" />
               <input
                 type="email"
                 required
-                placeholder="you@example.com"
+                placeholder={selectedRoleMeta.demoEmail}
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 style={styles.input}
@@ -111,7 +190,7 @@ export default function Login() {
           </div>
 
           <div style={styles.fieldGroup}>
-            <label style={styles.label}>Password</label>
+            <label style={styles.label}>3. Password</label>
             <div style={styles.inputWrapper}>
               <Lock size={16} color="#9CA3AF" />
               <input
@@ -134,7 +213,8 @@ export default function Login() {
           </div>
 
           <button type="submit" disabled={submitting} style={styles.submitBtn}>
-            {submitting ? 'Signing In...' : 'Sign In'} <ArrowRight size={17} />
+            {submitting ? 'Signing In...' : `Sign In as ${selectedRoleMeta.label}`}{' '}
+            <ArrowRight size={17} />
           </button>
         </form>
 
@@ -150,22 +230,144 @@ export default function Login() {
 }
 
 const styles = {
-  container: { minHeight: '100vh', backgroundColor: 'var(--bg-dark)', color: 'var(--text-main)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '30px 20px' },
-  card: { width: '100%', maxWidth: '440px', backgroundColor: 'var(--bg-card)', border: '1px solid var(--border-color)', borderRadius: '20px', padding: '32px' },
-  brandLogo: { display: 'inline-block', fontSize: '20px', fontWeight: '800', color: 'var(--text-main)', textDecoration: 'none', marginBottom: '18px' },
-  title: { fontSize: '28px', fontWeight: '800', margin: '0 0 6px 0' },
-  subtitle: { fontSize: '14px', color: 'var(--text-muted)', margin: '0 0 22px 0' },
-  banner: { padding: '12px 14px', borderRadius: '12px', fontSize: '13px', marginBottom: '18px', border: '1px solid' },
-  errorBanner: { backgroundColor: 'rgba(255, 107, 107, 0.12)', borderColor: 'rgba(255, 107, 107, 0.4)', color: '#FF8585' },
-  successBanner: { backgroundColor: 'rgba(204, 255, 0, 0.12)', borderColor: 'rgba(204, 255, 0, 0.4)', color: 'var(--primary)' },
+  container: {
+    minHeight: 'calc(100vh - 60px)',
+    backgroundColor: 'var(--bg-dark)',
+    color: 'var(--text-main)',
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'center',
+    padding: '30px 20px',
+  },
+  card: {
+    width: '100%',
+    maxWidth: '520px',
+    backgroundColor: 'var(--bg-card)',
+    border: '1px solid var(--border-color)',
+    borderRadius: '20px',
+    padding: '30px',
+  },
+  brandLogo: {
+    display: 'inline-block',
+    fontSize: '20px',
+    fontWeight: '800',
+    color: 'var(--text-main)',
+    marginBottom: '12px',
+  },
+  title: { fontSize: '26px', fontWeight: '800', margin: '0 0 6px 0' },
+  subtitle: {
+    fontSize: '13px',
+    color: 'var(--text-muted)',
+    margin: '0 0 20px 0',
+    lineHeight: '1.5',
+  },
+  banner: {
+    padding: '12px 14px',
+    borderRadius: '12px',
+    fontSize: '13px',
+    marginBottom: '18px',
+    border: '1px solid',
+  },
+  errorBanner: {
+    backgroundColor: 'rgba(255, 107, 107, 0.12)',
+    borderColor: 'rgba(255, 107, 107, 0.4)',
+    color: '#FF8585',
+  },
+  successBanner: {
+    backgroundColor: 'rgba(204, 255, 0, 0.12)',
+    borderColor: 'rgba(204, 255, 0, 0.4)',
+    color: 'var(--primary)',
+  },
   form: { display: 'flex', flexDirection: 'column', gap: '16px' },
-  fieldGroup: { display: 'flex', flexDirection: 'column', gap: '6px' },
+  fieldGroup: { display: 'flex', flexDirection: 'column', gap: '8px' },
   label: { fontSize: '13px', fontWeight: '600', color: 'var(--text-muted)' },
-  select: { backgroundColor: 'var(--bg-dark)', color: 'var(--text-main)', border: '1px solid var(--border-color)', borderRadius: '10px', padding: '11px 12px', fontSize: '14px', outline: 'none' },
-  inputWrapper: { display: 'flex', alignItems: 'center', gap: '10px', backgroundColor: 'var(--bg-dark)', border: '1px solid var(--border-color)', borderRadius: '10px', padding: '0 12px' },
-  input: { flex: 1, background: 'transparent', border: 'none', color: 'var(--text-main)', padding: '11px 0', fontSize: '14px', outline: 'none' },
-  eyeBtn: { background: 'transparent', border: 'none', color: 'var(--text-muted)', cursor: 'pointer', display: 'flex', padding: '4px' },
-  submitBtn: { display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: '8px', backgroundColor: 'var(--primary)', color: '#000', border: 'none', borderRadius: '12px', padding: '13px', fontSize: '15px', fontWeight: '800', cursor: 'pointer', marginTop: '6px' },
-  footerText: { marginTop: '20px', fontSize: '13px', color: 'var(--text-muted)', textAlign: 'center' },
+  roleGrid: {
+    display: 'grid',
+    gridTemplateColumns: 'repeat(2, minmax(0, 1fr))',
+    gap: '10px',
+  },
+  roleCard: {
+    display: 'flex',
+    flexDirection: 'column',
+    alignItems: 'flex-start',
+    gap: '4px',
+    padding: '11px 12px',
+    borderRadius: '12px',
+    border: '1px solid',
+    cursor: 'pointer',
+    textAlign: 'left',
+  },
+  roleTop: { display: 'flex', alignItems: 'center', gap: '7px' },
+  roleTitle: { fontSize: '13px', fontWeight: '700' },
+  roleDesc: { fontSize: '11px', color: 'var(--text-muted)', lineHeight: '1.3' },
+  demoBar: {
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: '10px',
+    backgroundColor: 'rgba(204, 255, 0, 0.06)',
+    border: '1px dashed rgba(204, 255, 0, 0.3)',
+    borderRadius: '10px',
+    padding: '8px 12px',
+    flexWrap: 'wrap',
+  },
+  demoText: { fontSize: '12px', color: 'var(--text-muted)' },
+  demoBtn: {
+    backgroundColor: 'transparent',
+    color: 'var(--primary)',
+    border: '1px solid var(--primary)',
+    borderRadius: '8px',
+    padding: '4px 10px',
+    fontSize: '11px',
+    fontWeight: '700',
+    cursor: 'pointer',
+  },
+  inputWrapper: {
+    display: 'flex',
+    alignItems: 'center',
+    gap: '10px',
+    backgroundColor: 'var(--bg-dark)',
+    border: '1px solid var(--border-color)',
+    borderRadius: '10px',
+    padding: '0 12px',
+  },
+  input: {
+    flex: 1,
+    background: 'transparent',
+    border: 'none',
+    color: 'var(--text-main)',
+    padding: '11px 0',
+    fontSize: '14px',
+    outline: 'none',
+  },
+  eyeBtn: {
+    background: 'transparent',
+    border: 'none',
+    color: 'var(--text-muted)',
+    cursor: 'pointer',
+    display: 'flex',
+    padding: '4px',
+  },
+  submitBtn: {
+    display: 'inline-flex',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: '8px',
+    backgroundColor: 'var(--primary)',
+    color: '#000',
+    border: 'none',
+    borderRadius: '12px',
+    padding: '13px',
+    fontSize: '15px',
+    fontWeight: '800',
+    cursor: 'pointer',
+    marginTop: '4px',
+  },
+  footerText: {
+    marginTop: '18px',
+    fontSize: '13px',
+    color: 'var(--text-muted)',
+    textAlign: 'center',
+  },
   link: { color: 'var(--primary)', textDecoration: 'none', fontWeight: '700' },
 };

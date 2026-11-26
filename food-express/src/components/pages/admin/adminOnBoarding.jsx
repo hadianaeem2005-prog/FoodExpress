@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { ArrowLeft, CheckCircle2, Store, Bike, Plus } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { apiFetch } from '../../../api/client';
@@ -35,7 +35,25 @@ export default function AdminOnboarding() {
   };
 
   useEffect(() => {
-    loadOnboardingData();
+    let active = true;
+    async function init() {
+      try {
+        const data = await apiFetch('/admin.php?view=onboarding');
+        if (!active) return;
+        setRestaurants(Array.isArray(data?.restaurants) ? data.restaurants : []);
+        setRiders(Array.isArray(data?.riders) ? data.riders : []);
+      } catch (err) {
+        if (active) {
+          setNotice(`Could not load onboarding records from database: ${err.message}`);
+        }
+      } finally {
+        if (active) setLoading(false);
+      }
+    }
+    init();
+    return () => {
+      active = false;
+    };
   }, []);
 
   const handleAddRestaurant = async (e) => {

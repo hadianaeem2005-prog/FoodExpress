@@ -4,12 +4,34 @@ declare(strict_types=1);
 
 require_once __DIR__ . '/config/db.php';
 
+function resolveOwnerRestaurantId(PDO $pdo, array $user, int $fallbackId = 0): int
+{
+    if ($user['role'] === 'restaurant') {
+        $stmt = $pdo->prepare(
+            'SELECT restaurant_id FROM restaurants WHERE owner_id = :owner_id ORDER BY restaurant_id ASC LIMIT 1'
+        );
+        $stmt->execute(['owner_id' => $user['user_id']]);
+        $row = $stmt->fetch();
+        if (!$row) {
+            sendJson(['error' => 'No restaurant linked to your owner account'], 404);
+        }
+        return (int) $row['restaurant_id'];
+    }
+
+    return $fallbackId > 0 ? $fallbackId : 1;
+}
+
 try {
     $pdo = getDbConnection();
     $method = $_SERVER['REQUEST_METHOD'] ?? 'GET';
 
     if ($method === 'GET') {
+        $user = requireAuth($pdo);
         $restaurantId = isset($_GET['restaurant_id']) ? (int) $_GET['restaurant_id'] : 0;
+
+        if ($user['role'] === 'restaurant' && ($restaurantId <= 0 || ($_GET['scope'] ?? '') === 'owner')) {
+            $restaurantId = resolveOwnerRestaurantId($pdo, $user);
+        }
 
         if ($restaurantId > 0) {
             $stmt = $pdo->prepare(
@@ -31,8 +53,11 @@ try {
     }
 
     if ($method === 'POST') {
+        $user = requireAuth($pdo, ['restaurant', 'admin']);
         $body = readJsonBody();
-        $restaurantId = isset($body['restaurant_id']) ? (int) $body['restaurant_id'] : 1;
+        $requestedRestaurantId = isset($body['restaurant_id']) ? (int) $body['restaurant_id'] : 0;
+        $restaurantId = resolveOwnerRestaurantId($pdo, $user, $requestedRestaurantId);
+
         $name = trim((string) ($body['name'] ?? ''));
         $category = trim((string) ($body['category'] ?? 'Specials'));
         $description = trim((string) ($body['description'] ?? 'Freshly prepared item'));
@@ -72,11 +97,25 @@ try {
     }
 
     if ($method === 'PATCH') {
+        $user = requireAuth($pdo, ['restaurant', 'admin']);
         $body = readJsonBody();
         $itemId = isset($body['item_id']) ? (int) $body['item_id'] : (int) ($body['id'] ?? 0);
 
         if ($itemId <= 0) {
             sendJson(['error' => 'Valid item_id is required'], 400);
+        }
+
+        if ($user['role'] === 'restaurant') {
+            $ownerRestaurantId = resolveOwnerRestaurantId($pdo, $user);
+            $check = $pdo->prepare('SELECT restaurant_id FROM menu_items WHERE item_id = :id LIMIT 1');
+            $check->execute(['id' => $itemId]);
+            $existing = $check->fetch();
+            if (!$existing) {
+                sendJson(['error' => 'Menu item not found'], 404);
+            }
+            if ((int) $existing['restaurant_id'] !== $ownerRestaurantId) {
+                sendJson(['error' => 'Forbidden: item belongs to another restaurant'], 403);
+            }
         }
 
         $fields = [];
@@ -114,14 +153,11 @@ try {
         $stmt = $pdo->prepare($sql);
         $stmt->execute($params);
 
-        if ($stmt->rowCount() === 0) {
-            sendJson(['error' => 'Menu item not found'], 404);
-        }
-
         sendJson(['ok' => true, 'id' => $itemId]);
     }
 
     if ($method === 'DELETE') {
+        $user = requireAuth($pdo, ['restaurant', 'admin']);
         $body = readJsonBody();
         $itemId = isset($_GET['item_id'])
             ? (int) $_GET['item_id']
@@ -129,6 +165,19 @@ try {
 
         if ($itemId <= 0) {
             sendJson(['error' => 'Valid item_id is required'], 400);
+        }
+
+        if ($user['role'] === 'restaurant') {
+            $ownerRestaurantId = resolveOwnerRestaurantId($pdo, $user);
+            $check = $pdo->prepare('SELECT restaurant_id FROM menu_items WHERE item_id = :id LIMIT 1');
+            $check->execute(['id' => $itemId]);
+            $existing = $check->fetch();
+            if (!$existing) {
+                sendJson(['error' => 'Menu item not found'], 404);
+            }
+            if ((int) $existing['restaurant_id'] !== $ownerRestaurantId) {
+                sendJson(['error' => 'Forbidden: item belongs to another restaurant'], 403);
+            }
         }
 
         $stmt = $pdo->prepare('DELETE FROM menu_items WHERE item_id = :item_id');

@@ -1,5 +1,5 @@
 const RAW_BASE_URL =
-  import.meta.env.VITE_API_BASE_URL || "http://localhost/food-express-api";
+  import.meta.env.VITE_API_BASE_URL || "http://localhost/FoodExpress";
 
 export const API_BASE_URL = RAW_BASE_URL.replace(/\/+$/, "");
 

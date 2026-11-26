@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   MapPin,
   CreditCard,
@@ -10,14 +10,19 @@ import {
 } from 'lucide-react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { apiFetch } from '../../../api/client';
+import { useCart } from '../../../context/cartStore';
 import '../../../index.css';
 
 export default function Checkout() {
   const navigate = useNavigate();
   const location = useLocation();
+  const { cart: ctxCart, restaurant: ctxRestaurant, clearCart } = useCart();
 
-  const cartItems = Array.isArray(location.state?.cart) ? location.state.cart : [];
-  const selectedRestaurant = location.state?.restaurant || null;
+  const cartItems =
+    Array.isArray(location.state?.cart) && location.state.cart.length > 0
+      ? location.state.cart
+      : ctxCart;
+  const selectedRestaurant = location.state?.restaurant || ctxRestaurant || null;
 
   const [addresses, setAddresses] = useState([]);
   const [selectedAddress, setSelectedAddress] = useState(null);
@@ -125,6 +130,7 @@ export default function Checkout() {
       });
 
       const createdOrderId = res?.order_id ?? res?.id ?? null;
+      clearCart();
       navigate(createdOrderId ? `/tracking/${createdOrderId}` : '/tracking', {
         state: {
           orderId: createdOrderId,

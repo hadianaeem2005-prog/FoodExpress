@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   DollarSign,
   ShoppingBag,
@@ -13,35 +13,29 @@ import { apiFetch } from '../../../api/client';
 import '../../../index.css';
 
 const DEFAULT_STATS = [
-  { label: "Today's Revenue", value: 'Rs. 48,500', change: '+14.2%', icon: DollarSign },
-  { label: 'Active Orders', value: '7', change: '2 Preparing', icon: Clock },
-  { label: 'Completed Today', value: '34', change: '+8 vs yesterday', icon: ShoppingBag },
-  { label: 'Average Rating', value: '4.8 / 5.0', change: '3,240 reviews', icon: Star },
-];
-
-const DEFAULT_TOP_DISHES = [
-  { name: 'Crown Crust Pizza (Large)', sold: 18, revenue: 'Rs. 33,300' },
-  { name: 'Double Zinger Crunch Burger', sold: 24, revenue: 'Rs. 16,560' },
-  { name: 'Midnight Student Deal', sold: 12, revenue: 'Rs. 13,800' },
+  { label: "Today's Revenue", value: 'Rs. 0', change: 'Live total', icon: DollarSign },
+  { label: 'Active Orders', value: '0', change: 'Live queue', icon: Clock },
+  { label: 'Completed Today', value: '0', change: 'Delivered orders', icon: ShoppingBag },
+  { label: 'Average Rating', value: '4.8 / 5.0', change: 'Customer reviews', icon: Star },
 ];
 
 export default function OwnerDashboard() {
   const [restaurantInfo, setRestaurantInfo] = useState({
-    name: 'Cheezious & Burgers',
-    zone: 'Gulberg III, Lahore',
-    statusText: 'Open & Accepting Orders',
-    activeOrdersCount: 7,
+    name: 'Restaurant Portal',
+    zone: '—',
+    statusText: 'Loading...',
+    activeOrdersCount: 0,
   });
   const [stats, setStats] = useState(DEFAULT_STATS);
-  const [topDishes, setTopDishes] = useState(DEFAULT_TOP_DISHES);
-  const [usingFallback, setUsingFallback] = useState(true);
+  const [topDishes, setTopDishes] = useState([]);
+  const [errorMsg, setErrorMsg] = useState('');
 
   useEffect(() => {
     let active = true;
 
     async function loadDashboard() {
       try {
-        const data = await apiFetch('/restaurants.php?owner=1');
+        const data = await apiFetch('/restaurants.php?view=owner');
         if (!active || !data) return;
 
         if (data.restaurant) {
@@ -108,10 +102,9 @@ export default function OwnerDashboard() {
           ]);
         }
 
-        setUsingFallback(false);
-      } catch {
+      } catch (err) {
         if (active) {
-          setUsingFallback(true);
+          setErrorMsg(err?.message || 'Could not load restaurant dashboard.');
         }
       }
     }
@@ -139,7 +132,6 @@ export default function OwnerDashboard() {
             </h1>
             <p style={styles.subtitle}>
               Zone: {restaurantInfo.zone} • Status: {restaurantInfo.statusText}
-              {usingFallback ? ' • Sample preview' : ''}
             </p>
           </div>
 
@@ -154,6 +146,19 @@ export default function OwnerDashboard() {
         </div>
 
         {/* Analytics Metric Cards */}
+        {errorMsg && (
+          <div style={{
+            backgroundColor: 'rgba(255, 107, 107, 0.12)',
+            border: '1px solid rgba(255, 107, 107, 0.4)',
+            color: '#FF8585',
+            padding: '12px 16px',
+            borderRadius: '12px',
+            fontSize: '13px',
+            marginBottom: '20px',
+          }}>
+            {errorMsg}
+          </div>
+        )}
         <div style={styles.statsGrid}>
           {stats.map((stat) => {
             const IconComponent = stat.icon;

@@ -1,18 +1,10 @@
-import React, { useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Plus, Edit3, Trash2, ArrowLeft, Check, X } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { apiFetch } from '../../../api/client';
 import '../../../index.css';
 
-const FALLBACK_ITEMS = [
-  { id: 101, name: 'Crown Crust Pizza (Large)', category: 'Pizza', price: 1850, available: true },
-  { id: 102, name: 'Double Zinger Crunch Burger', category: 'Burgers', price: 690, available: true },
-  { id: 103, name: 'Loaded Peri-Peri Fries', category: 'Sides', price: 450, available: true },
-  { id: 104, name: 'Mint Margarita Pitcher', category: 'Drinks', price: 380, available: false },
-];
-
 function normalizeItem(raw, idx) {
-  const fallback = FALLBACK_ITEMS[idx % FALLBACK_ITEMS.length];
   const isAvailable =
     raw.is_available === undefined
       ? raw.available === undefined
@@ -21,16 +13,17 @@ function normalizeItem(raw, idx) {
       : Boolean(Number(raw.is_available));
 
   return {
-    id: raw.item_id ?? raw.id ?? fallback.id,
-    name: raw.name ?? raw.title ?? fallback.name,
-    category: raw.category ?? fallback.category,
-    price: Number(raw.price ?? fallback.price) || 0,
+    id: raw.item_id ?? raw.id ?? idx + 1,
+    name: raw.name ?? raw.title ?? `Item #${idx + 1}`,
+    category: raw.category ?? 'General',
+    price: Number(raw.price ?? 0) || 0,
     available: isAvailable,
   };
 }
 
 export default function ManageMenu() {
-  const [items, setItems] = useState(FALLBACK_ITEMS);
+  const [items, setItems] = useState([]);
+  const [loading, setLoading] = useState(true);
   const [newName, setNewName] = useState('');
   const [newCategory, setNewCategory] = useState('Burgers');
   const [newPrice, setNewPrice] = useState('');
@@ -43,13 +36,17 @@ export default function ManageMenu() {
 
     async function loadMenu() {
       try {
-        const data = await apiFetch('/menu.php');
-        const list = Array.isArray(data) ? data : data?.items || data?.menu;
-        if (active && Array.isArray(list) && list.length > 0) {
+        const data = await apiFetch('/menu.php?scope=owner');
+        const list = Array.isArray(data) ? data : data?.items || data?.menu || [];
+        if (active && Array.isArray(list)) {
           setItems(list.map(normalizeItem));
         }
-      } catch {
-        // Keep fallback items when backend isn't running yet
+      } catch (err) {
+        if (active) {
+          setNotice(`Could not load menu items: ${err.message}`);
+        }
+      } finally {
+        if (active) setLoading(false);
       }
     }
 
@@ -239,7 +236,19 @@ export default function ManageMenu() {
               </tr>
             </thead>
             <tbody>
-              {items.map((item) => (
+              {loading ? (
+                <tr>
+                  <td colSpan={5} style={{ ...styles.td, color: 'var(--text-muted)' }}>
+                    Loading menu items from MySQL...
+                  </td>
+                </tr>
+              ) : items.length === 0 ? (
+                <tr>
+                  <td colSpan={5} style={{ ...styles.td, color: 'var(--text-muted)' }}>
+                    No dishes added yet. Use the form above to add your first menu item.
+                  </td>
+                </tr>
+              ) : items.map((item) => (
                 <tr key={item.id} style={styles.tr}>
                   <td style={styles.td}><strong>{item.name}</strong></td>
                   <td style={styles.td}>

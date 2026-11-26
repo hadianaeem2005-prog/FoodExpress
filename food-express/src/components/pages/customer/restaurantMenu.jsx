@@ -1,7 +1,8 @@
-import React, { useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { ArrowLeft, Star, Clock, MapPin, Plus, Minus, ShoppingBag, Flame } from 'lucide-react';
 import { Link, useLocation, useParams } from 'react-router-dom';
 import { apiFetch } from '../../../api/client';
+import { useCart } from '../../../context/cartStore';
 import '../../../index.css';
 
 function normalizeRestaurantInfo(raw, fallbackId) {
@@ -73,7 +74,7 @@ export default function RestaurantMenu() {
   const [menuItems, setMenuItems] = useState([]);
   const [loading, setLoading] = useState(true);
   const [errorMsg, setErrorMsg] = useState('');
-  const [cart, setCart] = useState([]);
+  const { cart, addToCart: addItemToCart, removeFromCart, totalItems, totalPrice } = useCart();
 
   useEffect(() => {
     let active = true;
@@ -142,27 +143,8 @@ export default function RestaurantMenu() {
   };
 
   const addToCart = (item) => {
-    if (!item.available) return;
-    const existing = cart.find((c) => c.id === item.id);
-    if (existing) {
-      setCart(cart.map((c) => (c.id === item.id ? { ...c, qty: c.qty + 1 } : c)));
-    } else {
-      setCart([...cart, { id: item.id, name: item.name, price: item.price, qty: 1 }]);
-    }
+    addItemToCart(item, restaurant);
   };
-
-  const removeFromCart = (id) => {
-    const existing = cart.find((c) => c.id === id);
-    if (!existing) return;
-    if (existing.qty === 1) {
-      setCart(cart.filter((c) => c.id !== id));
-    } else {
-      setCart(cart.map((c) => (c.id === id ? { ...c, qty: c.qty - 1 } : c)));
-    }
-  };
-
-  const totalItems = cart.reduce((sum, item) => sum + item.qty, 0);
-  const totalPrice = cart.reduce((sum, item) => sum + item.price * item.qty, 0);
 
   return (
     <div style={styles.container}>
@@ -226,11 +208,7 @@ export default function RestaurantMenu() {
           <div style={styles.emptyBox}>Fetching menu items from MySQL...</div>
         ) : filteredItems.length === 0 ? (
           <div style={styles.emptyBox}>
-            No menu items found for this restaurant in the database yet. Add items in{' '}
-            <Link to="/owner/menu" style={{ color: 'var(--primary)' }}>
-              Manage Menu
-            </Link>
-            .
+            No menu items found for this restaurant yet.
           </div>
         ) : (
           <div style={styles.menuGrid}>
