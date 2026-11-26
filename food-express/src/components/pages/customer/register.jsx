@@ -1,0 +1,214 @@
+import React, { useState } from 'react';
+import { User, Mail, Phone, MapPin, Lock, ArrowRight } from 'lucide-react';
+import { Link, useNavigate } from 'react-router-dom';
+import { apiFetch } from '../../../api/client';
+import '../../../index.css';
+
+export default function Register() {
+  const navigate = useNavigate();
+  const [formData, setFormData] = useState({
+    fullName: '',
+    email: '',
+    phone: '',
+    address: '',
+    password: '',
+    confirmPassword: '',
+  });
+  const [submitting, setSubmitting] = useState(false);
+  const [feedback, setFeedback] = useState(null);
+
+  const handleChange = (field) => (e) => {
+    setFormData((prev) => ({ ...prev, [field]: e.target.value }));
+  };
+
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    setFeedback(null);
+
+    if (formData.password !== formData.confirmPassword) {
+      setFeedback({
+        type: 'error',
+        text: 'Passwords do not match. Please re-enter both fields.',
+      });
+      return;
+    }
+
+    setSubmitting(true);
+    try {
+      await apiFetch('/me.php', {
+        method: 'POST',
+        body: JSON.stringify({
+          action: 'register',
+          role: 'customer',
+          full_name: formData.fullName.trim(),
+          email: formData.email.trim(),
+          phone: formData.phone.trim(),
+          address: formData.address.trim(),
+          password: formData.password,
+        }),
+      });
+      setFeedback({
+        type: 'success',
+        text: `Account created for ${formData.fullName.trim()}. Redirecting to sign in...`,
+      });
+      setTimeout(() => navigate('/login'), 500);
+    } catch (err) {
+      setFeedback({
+        type: 'error',
+        text: err?.message || 'Could not create account in database. Check backend response.',
+      });
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  return (
+    <div style={styles.container}>
+      <div style={styles.card}>
+        <Link to="/" style={styles.brandLogo}>
+          Food <span style={{ color: 'var(--primary)' }}>Express</span>
+        </Link>
+
+        <h1 style={styles.title}>
+          Create <span style={{ color: 'var(--primary)' }}>Account</span>
+        </h1>
+        <p style={styles.subtitle}>
+          Join FoodExpress to discover top restaurants and fast delivery
+        </p>
+
+        {feedback && (
+          <div
+            style={{
+              ...styles.feedbackBox,
+              ...(feedback.type === 'error' ? styles.errorBox : styles.successBox),
+            }}
+          >
+            {feedback.text}
+          </div>
+        )}
+
+        <form onSubmit={handleSubmit} style={styles.form}>
+          <div style={styles.inputGroup}>
+            <label style={styles.label}>Full Name</label>
+            <div style={styles.inputWrapper}>
+              <User size={18} color="#9CA3AF" />
+              <input
+                type="text"
+                required
+                placeholder="Your full name"
+                value={formData.fullName}
+                onChange={handleChange('fullName')}
+                style={styles.input}
+              />
+            </div>
+          </div>
+
+          <div style={styles.inputGroup}>
+            <label style={styles.label}>Email Address</label>
+            <div style={styles.inputWrapper}>
+              <Mail size={18} color="#9CA3AF" />
+              <input
+                type="email"
+                required
+                placeholder="you@example.com"
+                value={formData.email}
+                onChange={handleChange('email')}
+                style={styles.input}
+              />
+            </div>
+          </div>
+
+          <div style={styles.inputGroup}>
+            <label style={styles.label}>Phone Number</label>
+            <div style={styles.inputWrapper}>
+              <Phone size={18} color="#9CA3AF" />
+              <input
+                type="tel"
+                required
+                placeholder="0300-1234567"
+                value={formData.phone}
+                onChange={handleChange('phone')}
+                style={styles.input}
+              />
+            </div>
+          </div>
+
+          <div style={styles.inputGroup}>
+            <label style={styles.label}>Default Delivery Address</label>
+            <div style={styles.inputWrapper}>
+              <MapPin size={18} color="#9CA3AF" />
+              <input
+                type="text"
+                required
+                placeholder="Street, block, area, city"
+                value={formData.address}
+                onChange={handleChange('address')}
+                style={styles.input}
+              />
+            </div>
+          </div>
+
+          <div style={styles.inputGroup}>
+            <label style={styles.label}>Password</label>
+            <div style={styles.inputWrapper}>
+              <Lock size={18} color="#9CA3AF" />
+              <input
+                type="password"
+                required
+                placeholder="Create a password"
+                value={formData.password}
+                onChange={handleChange('password')}
+                style={styles.input}
+              />
+            </div>
+          </div>
+
+          <div style={styles.inputGroup}>
+            <label style={styles.label}>Confirm Password</label>
+            <div style={styles.inputWrapper}>
+              <Lock size={18} color="#9CA3AF" />
+              <input
+                type="password"
+                required
+                placeholder="Re-enter your password"
+                value={formData.confirmPassword}
+                onChange={handleChange('confirmPassword')}
+                style={styles.input}
+              />
+            </div>
+          </div>
+
+          <button type="submit" disabled={submitting} style={styles.submitBtn}>
+            {submitting ? 'Creating Account...' : 'Create Account'} <ArrowRight size={17} />
+          </button>
+        </form>
+
+        <p style={styles.footerText}>
+          Already have an account?{' '}
+          <Link to="/login" style={styles.link}>
+            Sign In
+          </Link>
+        </p>
+      </div>
+    </div>
+  );
+}
+
+const styles = {
+  container: { minHeight: '100vh', backgroundColor: 'var(--bg-dark)', color: 'var(--text-main)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '30px 20px' },
+  card: { width: '100%', maxWidth: '460px', backgroundColor: 'var(--bg-card)', border: '1px solid var(--border-color)', borderRadius: '20px', padding: '32px' },
+  brandLogo: { display: 'inline-block', fontSize: '20px', fontWeight: '800', color: 'var(--text-main)', textDecoration: 'none', marginBottom: '18px' },
+  title: { fontSize: '28px', fontWeight: '800', margin: '0 0 6px 0' },
+  subtitle: { fontSize: '14px', color: 'var(--text-muted)', margin: '0 0 22px 0' },
+  feedbackBox: { padding: '12px 14px', borderRadius: '12px', fontSize: '13px', marginBottom: '18px', border: '1px solid' },
+  errorBox: { backgroundColor: 'rgba(255, 107, 107, 0.12)', borderColor: 'rgba(255, 107, 107, 0.4)', color: '#FF8585' },
+  successBox: { backgroundColor: 'rgba(204, 255, 0, 0.12)', borderColor: 'rgba(204, 255, 0, 0.4)', color: 'var(--primary)' },
+  form: { display: 'flex', flexDirection: 'column', gap: '14px' },
+  inputGroup: { display: 'flex', flexDirection: 'column', gap: '6px' },
+  label: { fontSize: '13px', fontWeight: '600', color: 'var(--text-muted)' },
+  inputWrapper: { display: 'flex', alignItems: 'center', gap: '10px', backgroundColor: 'var(--bg-dark)', border: '1px solid var(--border-color)', borderRadius: '10px', padding: '0 12px' },
+  input: { flex: 1, background: 'transparent', border: 'none', color: 'var(--text-main)', padding: '11px 0', fontSize: '14px', outline: 'none' },
+  submitBtn: { display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: '8px', backgroundColor: 'var(--primary)', color: '#000', border: 'none', borderRadius: '12px', padding: '13px', fontSize: '15px', fontWeight: '800', cursor: 'pointer', marginTop: '6px' },
+  footerText: { marginTop: '20px', fontSize: '13px', color: 'var(--text-muted)', textAlign: 'center' },
+  link: { color: 'var(--primary)', textDecoration: 'none', fontWeight: '700' },
+};
