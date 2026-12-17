@@ -1,0 +1,4 @@
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+    RewriteRule ^(config|lib|food-express-db)/ - [F,L]
+</IfModule>

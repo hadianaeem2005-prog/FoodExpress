@@ -12,6 +12,8 @@ import OrderTracking from "./components/pages/customer/orderTracking";
 import OrderHistory from "./components/pages/customer/orderHistory";
 import Login from "./components/pages/customer/login";
 import Register from "./components/pages/customer/register";
+import VerifyEmail from "./components/pages/customer/verifyEmail";
+import ForgotPassword from "./components/pages/customer/forgotPassword";
 
 // Restaurant owner pages
 import OwnerDashboard from "./components/pages/restaurant/ownerDashboard";
@@ -111,6 +113,22 @@ export default function App() {
               element={
                 <PublicOnlyRoute>
                   <Register />
+                </PublicOnlyRoute>
+              }
+            />
+            <Route
+              path="/verify-email"
+              element={
+                <PublicOnlyRoute>
+                  <VerifyEmail />
+                </PublicOnlyRoute>
+              }
+            />
+            <Route
+              path="/forgot-password"
+              element={
+                <PublicOnlyRoute>
+                  <ForgotPassword />
                 </PublicOnlyRoute>
               }
             />

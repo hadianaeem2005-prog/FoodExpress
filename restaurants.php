@@ -4,15 +4,107 @@ declare(strict_types=1);
 
 require_once __DIR__ . '/config/db.php';
 
+function saveUploadedRestaurantImage(array $file): string
+{
+    if (($file['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_OK) {
+        sendJson(['error' => 'Image upload failed. Please try another file.'], 400);
+    }
+
+    if (($file['size'] ?? 0) > 5 * 1024 * 1024) {
+        sendJson(['error' => 'Image must be smaller than 5 MB.'], 400);
+    }
+
+    $tmpPath = (string) ($file['tmp_name'] ?? '');
+    $finfo = new finfo(FILEINFO_MIME_TYPE);
+    $mime = $tmpPath !== '' ? (string) $finfo->file($tmpPath) : '';
+
+    $extMap = [
+        'image/jpeg' => 'jpg',
+        'image/png' => 'png',
+        'image/webp' => 'webp',
+        'image/gif' => 'gif',
+    ];
+    if (!isset($extMap[$mime])) {
+        sendJson(['error' => 'Unsupported image type. Please upload JPG, PNG, WebP, or GIF.'], 400);
+    }
+
+    $uploadDir = __DIR__ . DIRECTORY_SEPARATOR . 'uploads' . DIRECTORY_SEPARATOR . 'restaurants';
+    if (!is_dir($uploadDir) && !mkdir($uploadDir, 0775, true) && !is_dir($uploadDir)) {
+        sendJson(['error' => 'Failed to create upload directory.'], 500);
+    }
+
+    $filename = 'res_' . bin2hex(random_bytes(8)) . '.' . $extMap[$mime];
+    $destPath = $uploadDir . DIRECTORY_SEPARATOR . $filename;
+    if (!move_uploaded_file($tmpPath, $destPath)) {
+        sendJson(['error' => 'Failed to save uploaded image.'], 500);
+    }
+
+    return '/uploads/restaurants/' . $filename;
+}
+
 try {
     $pdo = getDbConnection();
     $method = $_SERVER['REQUEST_METHOD'] ?? 'GET';
+    $user = requireAuth($pdo);
+
+    if ($method === 'POST' || $method === 'PATCH') {
+        if (!in_array($user['role'], ['restaurant', 'admin'], true)) {
+            sendJson(['error' => 'Forbidden: restaurant owner or admin access required.'], 403);
+        }
+
+        $hasFile = isset($_FILES['image']) && is_array($_FILES['image']);
+        $body = $hasFile ? $_POST : readJsonBody();
+        $restaurantId = isset($body['restaurant_id']) ? (int) $body['restaurant_id'] : 0;
+        $clearImage = !empty($body['clear_image']);
+
+        if ($user['role'] === 'restaurant') {
+            $ownerResId = (int) ($user['restaurant_id'] ?? 0);
+            if ($ownerResId <= 0) {
+                sendJson(['error' => 'No restaurant is linked to this owner account yet.'], 404);
+            }
+            if ($restaurantId > 0 && $restaurantId !== $ownerResId) {
+                sendJson(['error' => 'Forbidden: you can only update your own restaurant image.'], 403);
+            }
+            $restaurantId = $ownerResId;
+        }
+
+        $imageUrl = null;
+        if (!$clearImage) {
+            $imageUrl = $hasFile
+                ? saveUploadedRestaurantImage($_FILES['image'])
+                : trim((string) ($body['image_url'] ?? ''));
+
+            if ($imageUrl === '') {
+                sendJson(['error' => 'Provide an image file or a valid image URL.'], 400);
+            }
+        }
+
+        if ($restaurantId > 0) {
+            $upd = $pdo->prepare('UPDATE restaurants SET image_url = :image_url WHERE restaurant_id = :id');
+            $upd->execute([
+                'image_url' => $imageUrl,
+                'id' => $restaurantId,
+            ]);
+            if ($upd->rowCount() === 0) {
+                $existsStmt = $pdo->prepare('SELECT restaurant_id FROM restaurants WHERE restaurant_id = :id LIMIT 1');
+                $existsStmt->execute(['id' => $restaurantId]);
+                if (!$existsStmt->fetch()) {
+                    sendJson(['error' => 'Restaurant not found.'], 404);
+                }
+            }
+        }
+
+        sendJson([
+            'ok' => true,
+            'restaurant_id' => $restaurantId > 0 ? $restaurantId : null,
+            'image_url' => $imageUrl,
+        ]);
+    }
 
     if ($method !== 'GET') {
         sendJson(['error' => 'Method not allowed'], 405);
     }
 
-    $user = requireAuth($pdo);
     $view = $_GET['view'] ?? 'list';
     $isOwnerView = $view === 'owner' || isset($_GET['owner']);
 
@@ -23,7 +115,7 @@ try {
 
         if ($user['role'] === 'restaurant') {
             $resStmt = $pdo->prepare(
-                'SELECT restaurant_id, owner_id, name, cuisine, area_name, address, rating, delivery_time_mins, delivery_fee, is_open, approval_status
+                'SELECT restaurant_id, owner_id, name, cuisine, area_name, address, rating, delivery_time_mins, delivery_fee, is_open, approval_status, image_url
                  FROM restaurants
                  WHERE owner_id = :owner_id
                  ORDER BY restaurant_id ASC
@@ -34,7 +126,7 @@ try {
         } else {
             $restaurantId = isset($_GET['restaurant_id']) ? (int) $_GET['restaurant_id'] : 1;
             $resStmt = $pdo->prepare(
-                'SELECT restaurant_id, owner_id, name, cuisine, area_name, address, rating, delivery_time_mins, delivery_fee, is_open, approval_status
+                'SELECT restaurant_id, owner_id, name, cuisine, area_name, address, rating, delivery_time_mins, delivery_fee, is_open, approval_status, image_url
                  FROM restaurants
                  WHERE restaurant_id = :id
                  LIMIT 1'
@@ -121,7 +213,8 @@ try {
             rating,
             delivery_time_mins,
             delivery_fee,
-            is_open
+            is_open,
+            image_url
          FROM restaurants
          WHERE approval_status = 'Approved'
          ORDER BY restaurant_id ASC"

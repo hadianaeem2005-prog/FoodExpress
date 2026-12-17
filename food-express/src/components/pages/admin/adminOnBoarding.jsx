@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
-import { ArrowLeft, CheckCircle2, Store, Bike, Plus } from 'lucide-react';
+import { ArrowLeft, CheckCircle2, Store, Bike, Plus, Image as ImageIcon } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { apiFetch } from '../../../api/client';
+import { getRestaurantImage, saveRestaurantImage } from '../../../utils/restaurantImage';
 import '../../../index.css';
 
 export default function AdminOnboarding() {
@@ -15,6 +16,15 @@ export default function AdminOnboarding() {
   const [resName, setResName] = useState('');
   const [resCity, setResCity] = useState('Lahore');
   const [resAddress, setResAddress] = useState('');
+  const [resImageUrl, setResImageUrl] = useState('');
+  const [resImageFile, setResImageFile] = useState(null);
+  const [resFileKey, setResFileKey] = useState(0);
+
+  // Inline photo editor state for existing restaurants
+  const [editingPhotoId, setEditingPhotoId] = useState(null);
+  const [editPhotoUrl, setEditPhotoUrl] = useState('');
+  const [editPhotoFile, setEditPhotoFile] = useState(null);
+  const [savingPhoto, setSavingPhoto] = useState(false);
 
   // New Rider Form State
   const [riderName, setRiderName] = useState('');
@@ -63,6 +73,12 @@ export default function AdminOnboarding() {
     setSuccessMsg('');
 
     try {
+      let imageUrl = resImageUrl.trim();
+      if (resImageFile) {
+        const uploaded = await saveRestaurantImage({ file: resImageFile });
+        imageUrl = uploaded?.image_url || imageUrl;
+      }
+
       await apiFetch('/admin.php', {
         method: 'POST',
         body: JSON.stringify({
@@ -71,14 +87,48 @@ export default function AdminOnboarding() {
           area_name: resCity.trim() || 'Lahore',
           city: resCity.trim() || 'Lahore',
           address: resAddress.trim(),
+          image_url: imageUrl,
         }),
       });
       setResName('');
       setResAddress('');
+      setResImageUrl('');
+      setResImageFile(null);
+      setResFileKey((k) => k + 1);
       setSuccessMsg('Restaurant saved directly to MySQL.');
       await loadOnboardingData();
     } catch (err) {
       setNotice(`Failed to add restaurant: ${err.message}`);
+    }
+  };
+
+  const openPhotoEditor = (restaurant) => {
+    const id = restaurant.restaurant_id ?? restaurant.id;
+    setEditingPhotoId(id);
+    setEditPhotoUrl(restaurant.image_url || '');
+    setEditPhotoFile(null);
+  };
+
+  const handleUpdateRestaurantPhoto = async (restaurantId, clear = false) => {
+    setNotice('');
+    setSuccessMsg('');
+    setSavingPhoto(true);
+    try {
+      await saveRestaurantImage({
+        restaurantId,
+        imageUrl: editPhotoUrl,
+        file: clear ? null : editPhotoFile,
+        clear,
+      });
+      setEditingPhotoId(null);
+      setEditPhotoUrl('');
+      setEditPhotoFile(null);
+      setSuccessMsg(`Updated photo for restaurant #${restaurantId}.`);
+      await loadOnboardingData();
+    } catch (err) {
+      setNotice(`Failed to update photo: ${err.message}`);
+    } finally {
+      setSavingPhoto(false);
     }
   };
 
@@ -191,6 +241,24 @@ export default function AdminOnboarding() {
                 onChange={(e) => setResAddress(e.target.value)}
                 style={styles.input}
               />
+              <input
+                type="url"
+                placeholder="Image URL (optional, e.g. https://...)"
+                value={resImageUrl}
+                onChange={(e) => setResImageUrl(e.target.value)}
+                style={styles.input}
+              />
+              <label style={styles.fileLabel}>
+                <ImageIcon size={15} color="#CCFF00" />
+                <span>{resImageFile ? resImageFile.name : 'Or upload photo from laptop (optional)'}</span>
+                <input
+                  key={resFileKey}
+                  type="file"
+                  accept="image/*"
+                  onChange={(e) => setResImageFile(e.target.files?.[0] || null)}
+                  style={{ display: 'none' }}
+                />
+              </label>
               <button type="submit" style={styles.primaryBtn}>
                 <Plus size={16} /> Save Restaurant
               </button>
@@ -244,6 +312,7 @@ export default function AdminOnboarding() {
                 <thead>
                   <tr>
                     <th style={styles.th}>ID</th>
+                    <th style={styles.th}>Photo</th>
                     <th style={styles.th}>Name</th>
                     <th style={styles.th}>City / Area</th>
                     <th style={styles.th}>Status</th>
@@ -254,22 +323,82 @@ export default function AdminOnboarding() {
                   {restaurants.map((r) => {
                     const id = r.restaurant_id ?? r.id;
                     const statusText = r.approval_status || r.status || 'Approved';
+                    const isEditingPhoto = editingPhotoId === id;
                     return (
                       <tr key={id} style={styles.tr}>
                         <td style={styles.td}>#{id}</td>
+                        <td style={styles.td}>
+                          <img
+                            src={getRestaurantImage(r, id)}
+                            alt={r.name}
+                            style={styles.thumbImg}
+                          />
+                        </td>
                         <td style={styles.td}><strong>{r.name}</strong></td>
                         <td style={styles.td}>{r.area_name || r.city || '—'}</td>
                         <td style={styles.td}>{statusText}</td>
                         <td style={styles.td}>
-                          {statusText !== 'Approved' && (
-                            <button
-                              type="button"
-                              onClick={() => handleApproveRestaurant(id)}
-                              style={styles.approveBtn}
-                            >
-                              <CheckCircle2 size={14} /> Approve
-                            </button>
-                          )}
+                          <div style={styles.actionStack}>
+                            <div style={styles.inlineBtns}>
+                              {statusText !== 'Approved' && (
+                                <button
+                                  type="button"
+                                  onClick={() => handleApproveRestaurant(id)}
+                                  style={styles.approveBtn}
+                                >
+                                  <CheckCircle2 size={14} /> Approve
+                                </button>
+                              )}
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  isEditingPhoto ? setEditingPhotoId(null) : openPhotoEditor(r)
+                                }
+                                style={styles.photoBtn}
+                              >
+                                <ImageIcon size={14} /> {isEditingPhoto ? 'Cancel' : 'Change Photo'}
+                              </button>
+                            </div>
+                            {isEditingPhoto && (
+                              <div style={styles.photoEditorBox}>
+                                <input
+                                  type="url"
+                                  placeholder="Paste new image URL"
+                                  value={editPhotoUrl}
+                                  onChange={(e) => setEditPhotoUrl(e.target.value)}
+                                  style={styles.miniInput}
+                                />
+                                <label style={styles.fileLabel}>
+                                  <ImageIcon size={14} color="#CCFF00" />
+                                  <span>{editPhotoFile ? editPhotoFile.name : 'Choose image file'}</span>
+                                  <input
+                                    type="file"
+                                    accept="image/*"
+                                    onChange={(e) => setEditPhotoFile(e.target.files?.[0] || null)}
+                                    style={{ display: 'none' }}
+                                  />
+                                </label>
+                                <div style={styles.inlineBtns}>
+                                  <button
+                                    type="button"
+                                    disabled={savingPhoto}
+                                    onClick={() => handleUpdateRestaurantPhoto(id, false)}
+                                    style={styles.approveBtn}
+                                  >
+                                    {savingPhoto ? 'Saving...' : 'Save'}
+                                  </button>
+                                  <button
+                                    type="button"
+                                    disabled={savingPhoto}
+                                    onClick={() => handleUpdateRestaurantPhoto(id, true)}
+                                    style={styles.photoBtn}
+                                  >
+                                    Reset
+                                  </button>
+                                </div>
+                              </div>
+                            )}
+                          </div>
                         </td>
                       </tr>
                     );
@@ -349,8 +478,15 @@ const styles = {
   sectionTitle: { display: 'inline-flex', alignItems: 'center', gap: '8px', fontSize: '17px', fontWeight: '700', margin: '0 0 16px 0' },
   formStack: { display: 'flex', flexDirection: 'column', gap: '12px' },
   input: { backgroundColor: 'var(--bg-dark)', color: 'var(--text-main)', border: '1px solid var(--border-color)', borderRadius: '10px', padding: '11px 14px', fontSize: '14px', outline: 'none' },
+  fileLabel: { display: 'inline-flex', alignItems: 'center', gap: '8px', backgroundColor: 'var(--bg-dark)', color: 'var(--text-muted)', border: '1px dashed var(--border-color)', borderRadius: '10px', padding: '10px 12px', fontSize: '13px', cursor: 'pointer' },
   primaryBtn: { display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: '6px', backgroundColor: 'var(--primary)', color: '#000', border: 'none', borderRadius: '10px', padding: '11px 16px', fontWeight: '700', cursor: 'pointer' },
   approveBtn: { display: 'inline-flex', alignItems: 'center', gap: '5px', backgroundColor: 'var(--primary)', color: '#000', border: 'none', borderRadius: '8px', padding: '6px 12px', fontWeight: '700', fontSize: '12px', cursor: 'pointer' },
+  photoBtn: { display: 'inline-flex', alignItems: 'center', gap: '5px', backgroundColor: 'var(--bg-dark)', color: 'var(--text-main)', border: '1px solid var(--border-color)', borderRadius: '8px', padding: '6px 12px', fontWeight: '600', fontSize: '12px', cursor: 'pointer' },
+  thumbImg: { width: '48px', height: '36px', objectFit: 'cover', borderRadius: '8px', border: '1px solid var(--border-color)' },
+  actionStack: { display: 'flex', flexDirection: 'column', gap: '8px' },
+  inlineBtns: { display: 'flex', gap: '8px', flexWrap: 'wrap' },
+  photoEditorBox: { display: 'flex', flexDirection: 'column', gap: '8px', minWidth: '220px', padding: '10px', backgroundColor: 'var(--bg-dark)', borderRadius: '10px', border: '1px solid var(--border-color)' },
+  miniInput: { backgroundColor: 'var(--bg-card)', color: 'var(--text-main)', border: '1px solid var(--border-color)', borderRadius: '8px', padding: '8px 10px', fontSize: '12px', outline: 'none' },
   tableWrapper: { overflowX: 'auto' },
   table: { width: '100%', borderCollapse: 'collapse', textAlign: 'left' },
   th: { padding: '12px', borderBottom: '1px solid var(--border-color)', color: 'var(--text-muted)', fontSize: '13px' },

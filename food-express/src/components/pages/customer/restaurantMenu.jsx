@@ -3,6 +3,7 @@ import { ArrowLeft, Star, Clock, MapPin, Plus, Minus, ShoppingBag, Flame } from 
 import { Link, useLocation, useParams } from 'react-router-dom';
 import { apiFetch } from '../../../api/client';
 import { useCart } from '../../../context/cartStore';
+import { getRestaurantImage } from '../../../utils/restaurantImage';
 import '../../../index.css';
 
 function normalizeRestaurantInfo(raw, fallbackId) {
@@ -15,8 +16,7 @@ function normalizeRestaurantInfo(raw, fallbackId) {
       reviews: '0',
       deliveryTime: '25-35 mins',
       area: '—',
-      banner:
-        'https://images.unsplash.com/photo-1513104890138-7c749659a591?auto=format&fit=crop&w=1200&q=80',
+      banner: getRestaurantImage(null, fallbackId),
     };
   }
 
@@ -29,11 +29,7 @@ function normalizeRestaurantInfo(raw, fallbackId) {
     reviews: raw.review_count ?? raw.reviews ?? '0',
     deliveryTime: raw.delivery_time ?? raw.time ?? '25-35 mins',
     area: raw.area_name ?? raw.area ?? raw.city ?? '—',
-    banner:
-      raw.banner ??
-      raw.image_url ??
-      raw.image ??
-      'https://images.unsplash.com/photo-1513104890138-7c749659a591?auto=format&fit=crop&w=1200&q=80',
+    banner: getRestaurantImage(raw, fallbackId),
   };
 }
 
