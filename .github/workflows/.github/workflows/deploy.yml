@@ -1,0 +1,54 @@
+
+name: Deploy FoodExpress to InfinityFree
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: food-express/package-lock.json
+
+      - name: Build React frontend
+        working-directory: food-express
+        env:
+          VITE_API_BASE_URL: https://foodexpressapp.rf.gd
+        run: |
+          npm ci
+          npm run build
+
+      - name: Prepare deployment folder
+        run: |
+          mkdir -p deploy/config
+          cp ./*.php deploy/
+          find config -maxdepth 1 -type f ! -name 'db.php' -exec cp {} deploy/config/ \;
+          cp -a food-express/dist/. deploy/
+
+      - name: Upload to InfinityFree
+        uses: SamKirkland/FTP-Deploy-Action@v4.4.0
+        with:
+          server: ${{ secrets.FTP_SERVER }}
+          username: ${{ secrets.FTP_USERNAME }}
+          password: ${{ secrets.FTP_PASSWORD }}
+          protocol: ftp
+          port: 21
+          local-dir: ./deploy/
+          server-dir: htdocs/
+          dangerous-clean-slate: false
+          dry-run: true
