@@ -51,4 +51,4 @@ jobs:
           local-dir: ./deploy/
           server-dir: htdocs/
           dangerous-clean-slate: false
-          dry-run: true
+          dry-run: false
