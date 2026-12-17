@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Search, Star, Clock, ArrowRight } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { apiFetch } from '../../../api/client';
+import { getRestaurantImage } from '../../../utils/restaurantImage';
 import '../../../index.css';
 
 function normalizeRestaurant(item, idx) {
@@ -15,10 +16,7 @@ function normalizeRestaurant(item, idx) {
     cuisine: item.cuisine ?? item.area_name ?? item.city ?? 'Restaurant',
     rating: Number.isFinite(rawRating) && rawRating > 0 ? rawRating.toFixed(1) : 'N/A',
     time: item.delivery_time ?? item.time ?? '25-35 mins',
-    image:
-      item.image_url ??
-      item.image ??
-      'https://images.unsplash.com/photo-1504674900247-0877df9cc836?auto=format&fit=crop&w=600&q=80',
+    image: getRestaurantImage(item, idx),
     badge: item.badge ?? (isOpen ? 'Open Now' : 'Closed'),
   };
 }

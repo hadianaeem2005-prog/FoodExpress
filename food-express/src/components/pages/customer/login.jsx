@@ -10,8 +10,9 @@ import {
   Bike,
   ShieldCheck,
 } from 'lucide-react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { getHomeRouteForRole, useAuth } from '../../../context/authStore';
+import GoogleSignInButton from '../../GoogleSignInButton';
 import '../../../index.css';
 
 const ROLE_OPTIONS = [
@@ -47,14 +48,18 @@ const ROLE_OPTIONS = [
 
 export default function Login() {
   const navigate = useNavigate();
+  const location = useLocation();
   const { login } = useAuth();
 
   const [role, setRole] = useState('customer');
-  const [email, setEmail] = useState('');
+  const [identifier, setIdentifier] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [submitting, setSubmitting] = useState(false);
-  const [feedback, setFeedback] = useState(null);
+  const [unverifiedEmail, setUnverifiedEmail] = useState('');
+  const [feedback, setFeedback] = useState(() =>
+    location.state?.notice ? { type: 'success', text: location.state.notice } : null
+  );
 
   const selectedRoleMeta =
     ROLE_OPTIONS.find((item) => item.value === role) || ROLE_OPTIONS[0];
@@ -62,23 +67,26 @@ export default function Login() {
   const handleSelectRole = (nextRole) => {
     setRole(nextRole);
     setFeedback(null);
+    setUnverifiedEmail('');
   };
 
   const fillDemoCredentials = () => {
-    setEmail(selectedRoleMeta.demoEmail);
+    setIdentifier(selectedRoleMeta.demoEmail);
     setPassword('123456');
     setFeedback(null);
+    setUnverifiedEmail('');
   };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
     setSubmitting(true);
     setFeedback(null);
+    setUnverifiedEmail('');
 
     try {
       const res = await login({
         role,
-        email: email.trim(),
+        identifier: identifier.trim(),
         password,
       });
 
@@ -87,10 +95,13 @@ export default function Login() {
 
       setFeedback({
         type: 'success',
-        text: `Signed in as ${res?.user?.full_name || email.trim()}. Opening ${selectedRoleMeta.label} portal...`,
+        text: `Signed in as ${res?.user?.full_name || identifier.trim()}. Opening ${selectedRoleMeta.label} portal...`,
       });
       navigate(targetRoute, { replace: true });
     } catch (err) {
+      if (err?.data?.requires_verification && err?.data?.email) {
+        setUnverifiedEmail(err.data.email);
+      }
       setFeedback({
         type: 'error',
         text:
@@ -100,6 +111,15 @@ export default function Login() {
     } finally {
       setSubmitting(false);
     }
+  };
+
+  const handleGoogleSuccess = (res) => {
+    const actualRole = res?.user?.role || role;
+    navigate(getHomeRouteForRole(actualRole), { replace: true });
+  };
+
+  const handleGoogleError = (msg) => {
+    setFeedback({ type: 'error', text: msg });
   };
 
   return (
@@ -123,7 +143,18 @@ export default function Login() {
               ...(feedback.type === 'error' ? styles.errorBanner : styles.successBanner),
             }}
           >
-            {feedback.text}
+            <div>{feedback.text}</div>
+            {unverifiedEmail && (
+              <div style={{ marginTop: '8px' }}>
+                <Link
+                  to="/verify-email"
+                  state={{ email: unverifiedEmail }}
+                  style={styles.verifyInlineLink}
+                >
+                  Verify {unverifiedEmail} now →
+                </Link>
+              </div>
+            )}
           </div>
         )}
 
@@ -175,22 +206,27 @@ export default function Login() {
           </div>
 
           <div style={styles.fieldGroup}>
-            <label style={styles.label}>2. Email Address</label>
+            <label style={styles.label}>2. Email or Phone Number</label>
             <div style={styles.inputWrapper}>
               <Mail size={16} color="#9CA3AF" />
               <input
-                type="email"
+                type="text"
                 required
-                placeholder={selectedRoleMeta.demoEmail}
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
+                placeholder={`${selectedRoleMeta.demoEmail} or 0300-1234567`}
+                value={identifier}
+                onChange={(e) => setIdentifier(e.target.value)}
                 style={styles.input}
               />
             </div>
           </div>
 
           <div style={styles.fieldGroup}>
-            <label style={styles.label}>3. Password</label>
+            <div style={styles.labelRow}>
+              <label style={styles.label}>3. Password</label>
+              <Link to="/forgot-password" style={styles.forgotLink}>
+                Forgot password?
+              </Link>
+            </div>
             <div style={styles.inputWrapper}>
               <Lock size={16} color="#9CA3AF" />
               <input
@@ -217,6 +253,18 @@ export default function Login() {
             <ArrowRight size={17} />
           </button>
         </form>
+
+        <div style={styles.dividerRow}>
+          <span style={styles.dividerLine} />
+          <span style={styles.dividerText}>or</span>
+          <span style={styles.dividerLine} />
+        </div>
+
+        <GoogleSignInButton
+          role={role === 'admin' ? 'customer' : role}
+          onSuccess={handleGoogleSuccess}
+          onError={handleGoogleError}
+        />
 
         <p style={styles.footerText}>
           Don&apos;t have an account?{' '}
@@ -278,9 +326,25 @@ const styles = {
     borderColor: 'rgba(204, 255, 0, 0.4)',
     color: 'var(--primary)',
   },
+  verifyInlineLink: {
+    color: 'var(--primary)',
+    fontWeight: '700',
+    textDecoration: 'none',
+  },
   form: { display: 'flex', flexDirection: 'column', gap: '16px' },
   fieldGroup: { display: 'flex', flexDirection: 'column', gap: '8px' },
+  labelRow: {
+    display: 'flex',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+  },
   label: { fontSize: '13px', fontWeight: '600', color: 'var(--text-muted)' },
+  forgotLink: {
+    fontSize: '12px',
+    color: 'var(--primary)',
+    textDecoration: 'none',
+    fontWeight: '600',
+  },
   roleGrid: {
     display: 'grid',
     gridTemplateColumns: 'repeat(2, minmax(0, 1fr))',
@@ -362,6 +426,22 @@ const styles = {
     fontWeight: '800',
     cursor: 'pointer',
     marginTop: '4px',
+  },
+  dividerRow: {
+    display: 'flex',
+    alignItems: 'center',
+    gap: '12px',
+    margin: '16px 0',
+  },
+  dividerLine: {
+    flex: 1,
+    height: '1px',
+    backgroundColor: 'var(--border-color)',
+  },
+  dividerText: {
+    fontSize: '12px',
+    color: 'var(--text-muted)',
+    textTransform: 'uppercase',
   },
   footerText: {
     marginTop: '18px',

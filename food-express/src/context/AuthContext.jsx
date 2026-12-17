@@ -1,9 +1,12 @@
 import { useCallback, useEffect, useState } from 'react';
-import { apiFetch } from '../api/client';
+import { apiFetch, setCsrfToken } from '../api/client';
 import { AuthContext, getHomeRouteForRole } from './authStore';
 
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(null);
+  const [googleClientId, setGoogleClientId] = useState(
+    import.meta.env.VITE_GOOGLE_CLIENT_ID || ''
+  );
   const [loading, setLoading] = useState(true);
 
   const syncStorage = useCallback((nextUser) => {
@@ -14,9 +17,29 @@ export function AuthProvider({ children }) {
     }
   }, []);
 
+  const applySessionPayload = useCallback(
+    (res) => {
+      if (res?.csrf_token) {
+        setCsrfToken(res.csrf_token);
+      }
+      if (res?.google_client_id) {
+        setGoogleClientId(res.google_client_id);
+      }
+      if (res?.user) {
+        setUser(res.user);
+        syncStorage(res.user);
+        return res.user;
+      }
+      return null;
+    },
+    [syncStorage]
+  );
+
   const refreshUser = useCallback(async () => {
     try {
       const res = await apiFetch('/me.php');
+      if (res?.csrf_token) setCsrfToken(res.csrf_token);
+      if (res?.google_client_id) setGoogleClientId(res.google_client_id);
       if (res?.authenticated && res?.user) {
         setUser(res.user);
         syncStorage(res.user);
@@ -40,6 +63,8 @@ export function AuthProvider({ children }) {
       try {
         const res = await apiFetch('/me.php');
         if (!active) return;
+        if (res?.csrf_token) setCsrfToken(res.csrf_token);
+        if (res?.google_client_id) setGoogleClientId(res.google_client_id);
         if (res?.authenticated && res?.user) {
           setUser(res.user);
           syncStorage(res.user);
@@ -65,23 +90,36 @@ export function AuthProvider({ children }) {
   }, [syncStorage]);
 
   const login = useCallback(
-    async ({ role, email, password }) => {
+    async ({ role, identifier, email, password }) => {
       const res = await apiFetch('/me.php', {
         method: 'POST',
         body: JSON.stringify({
           action: 'login',
           role,
-          email: email.trim(),
+          identifier: (identifier ?? email ?? '').trim(),
           password,
         }),
       });
-      if (res?.user) {
-        setUser(res.user);
-        syncStorage(res.user);
-      }
+      applySessionPayload(res);
       return res;
     },
-    [syncStorage]
+    [applySessionPayload]
+  );
+
+  const loginWithGoogle = useCallback(
+    async ({ credential, role }) => {
+      const res = await apiFetch('/me.php', {
+        method: 'POST',
+        body: JSON.stringify({
+          action: 'google_login',
+          credential,
+          role,
+        }),
+      });
+      applySessionPayload(res);
+      return res;
+    },
+    [applySessionPayload]
   );
 
   const register = useCallback(
@@ -93,21 +131,74 @@ export function AuthProvider({ children }) {
           ...payload,
         }),
       });
-      if (res?.user) {
-        setUser(res.user);
-        syncStorage(res.user);
+      if (res?.user && !res?.requires_verification) {
+        applySessionPayload(res);
       }
       return res;
     },
-    [syncStorage]
+    [applySessionPayload]
+  );
+
+  const verifyEmail = useCallback(
+    async ({ email, code }) => {
+      const res = await apiFetch('/me.php', {
+        method: 'POST',
+        body: JSON.stringify({
+          action: 'verify_email',
+          email: email.trim(),
+          code: code.trim(),
+        }),
+      });
+      applySessionPayload(res);
+      return res;
+    },
+    [applySessionPayload]
+  );
+
+  const resendCode = useCallback(async ({ email, purpose = 'email_verify' }) => {
+    return apiFetch('/me.php', {
+      method: 'POST',
+      body: JSON.stringify({
+        action: 'resend_code',
+        email: email.trim(),
+        purpose,
+      }),
+    });
+  }, []);
+
+  const forgotPassword = useCallback(async ({ email }) => {
+    return apiFetch('/me.php', {
+      method: 'POST',
+      body: JSON.stringify({
+        action: 'forgot_password',
+        email: email.trim(),
+      }),
+    });
+  }, []);
+
+  const resetPassword = useCallback(
+    async ({ email, code, password, confirm_password }) => {
+      return apiFetch('/me.php', {
+        method: 'POST',
+        body: JSON.stringify({
+          action: 'reset_password',
+          email: email.trim(),
+          code: code.trim(),
+          password,
+          confirm_password,
+        }),
+      });
+    },
+    []
   );
 
   const logout = useCallback(async () => {
     try {
-      await apiFetch('/me.php', {
+      const res = await apiFetch('/me.php', {
         method: 'POST',
         body: JSON.stringify({ action: 'logout' }),
       });
+      if (res?.csrf_token) setCsrfToken(res.csrf_token);
     } finally {
       setUser(null);
       syncStorage(null);
@@ -119,8 +210,14 @@ export function AuthProvider({ children }) {
       value={{
         user,
         loading,
+        googleClientId,
         login,
+        loginWithGoogle,
         register,
+        verifyEmail,
+        resendCode,
+        forgotPassword,
+        resetPassword,
         logout,
         refreshUser,
         getHomeRouteForRole,
