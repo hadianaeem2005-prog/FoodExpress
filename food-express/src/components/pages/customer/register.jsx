@@ -10,8 +10,10 @@ import {
   Store,
   Bike,
 } from 'lucide-react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { getHomeRouteForRole, useAuth } from '../../../context/authStore';
+import { validateEmail, validatePassword, validatePhone } from '../../../utils/authValidation';
+import GoogleSignInButton from '../../GoogleSignInButton';
 import '../../../index.css';
 
 const REGISTER_ROLES = [
@@ -22,9 +24,13 @@ const REGISTER_ROLES = [
 
 export default function Register() {
   const navigate = useNavigate();
+  const location = useLocation();
   const { register } = useAuth();
 
-  const [role, setRole] = useState('customer');
+  const [role, setRole] = useState(() => {
+    const incoming = location.state?.role;
+    return ['customer', 'restaurant', 'rider'].includes(incoming) ? incoming : 'customer';
+  });
   const [formData, setFormData] = useState({
     fullName: '',
     email: '',
@@ -32,6 +38,7 @@ export default function Register() {
     address: '',
     restaurantName: '',
     cuisine: 'Fast Food & Grill',
+    restaurantImageUrl: '',
     zone: 'Gulberg III, Lahore',
     vehicleInfo: 'Honda CD-70',
     password: '',
@@ -47,6 +54,24 @@ export default function Register() {
   const handleSubmit = async (e) => {
     e.preventDefault();
     setFeedback(null);
+
+    const emailErr = validateEmail(formData.email);
+    if (emailErr) {
+      setFeedback({ type: 'error', text: emailErr });
+      return;
+    }
+
+    const phoneErr = validatePhone(formData.phone);
+    if (phoneErr) {
+      setFeedback({ type: 'error', text: phoneErr });
+      return;
+    }
+
+    const pwErr = validatePassword(formData.password);
+    if (pwErr) {
+      setFeedback({ type: 'error', text: pwErr });
+      return;
+    }
 
     if (formData.password !== formData.confirmPassword) {
       setFeedback({
@@ -66,10 +91,20 @@ export default function Register() {
         address: formData.address.trim() || 'Lahore',
         restaurant_name: formData.restaurantName.trim(),
         cuisine: formData.cuisine.trim(),
+        image_url: formData.restaurantImageUrl.trim(),
         zone: formData.zone.trim(),
         vehicle_info: formData.vehicleInfo.trim(),
         password: formData.password,
+        confirm_password: formData.confirmPassword,
       });
+
+      if (res?.requires_verification) {
+        navigate('/verify-email', {
+          replace: true,
+          state: { email: res.email || formData.email.trim() },
+        });
+        return;
+      }
 
       const actualRole = res?.user?.role || role;
       navigate(getHomeRouteForRole(actualRole), { replace: true });
@@ -94,7 +129,7 @@ export default function Register() {
           Create <span style={{ color: 'var(--primary)' }}>Account</span>
         </h1>
         <p style={styles.subtitle}>
-          Choose your role and create your FoodExpress account
+          Choose your role, create your FoodExpress account, and verify your email
         </p>
 
         {feedback && (
@@ -210,6 +245,18 @@ export default function Register() {
                   />
                 </div>
               </div>
+              <div style={styles.inputGroup}>
+                <label style={styles.label}>Restaurant Image URL (Optional)</label>
+                <div style={styles.inputWrapper}>
+                  <input
+                    type="url"
+                    placeholder="https://example.com/restaurant.jpg"
+                    value={formData.restaurantImageUrl}
+                    onChange={handleChange('restaurantImageUrl')}
+                    style={styles.input}
+                  />
+                </div>
+              </div>
             </>
           )}
 
@@ -264,13 +311,13 @@ export default function Register() {
           </div>
 
           <div style={styles.inputGroup}>
-            <label style={styles.label}>Password</label>
+            <label style={styles.label}>Password (min 8 chars, letters + numbers)</label>
             <div style={styles.inputWrapper}>
               <Lock size={18} color="#9CA3AF" />
               <input
                 type="password"
                 required
-                placeholder="Create a password"
+                placeholder="At least 8 chars with letters & numbers"
                 value={formData.password}
                 onChange={handleChange('password')}
                 style={styles.input}
@@ -297,6 +344,21 @@ export default function Register() {
             {submitting ? 'Creating Account...' : 'Create Account'} <ArrowRight size={17} />
           </button>
         </form>
+
+        <div style={styles.dividerRow}>
+          <span style={styles.dividerLine} />
+          <span style={styles.dividerText}>or</span>
+          <span style={styles.dividerLine} />
+        </div>
+
+        <GoogleSignInButton
+          role={role}
+          onSuccess={(res) => {
+            const actualRole = res?.user?.role || role;
+            navigate(getHomeRouteForRole(actualRole), { replace: true });
+          }}
+          onError={(msg) => setFeedback({ type: 'error', text: msg })}
+        />
 
         <p style={styles.footerText}>
           Already have an account?{' '}
@@ -326,6 +388,9 @@ const styles = {
   inputWrapper: { display: 'flex', alignItems: 'center', gap: '10px', backgroundColor: 'var(--bg-dark)', border: '1px solid var(--border-color)', borderRadius: '10px', padding: '0 12px' },
   input: { flex: 1, background: 'transparent', border: 'none', color: 'var(--text-main)', padding: '11px 0', fontSize: '14px', outline: 'none' },
   submitBtn: { display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: '8px', backgroundColor: 'var(--primary)', color: '#000', border: 'none', borderRadius: '12px', padding: '13px', fontSize: '15px', fontWeight: '800', cursor: 'pointer', marginTop: '6px' },
+  dividerRow: { display: 'flex', alignItems: 'center', gap: '12px', margin: '16px 0' },
+  dividerLine: { flex: 1, height: '1px', backgroundColor: 'var(--border-color)' },
+  dividerText: { fontSize: '12px', color: 'var(--text-muted)', textTransform: 'uppercase' },
   footerText: { marginTop: '20px', fontSize: '13px', color: 'var(--text-muted)', textAlign: 'center' },
   link: { color: 'var(--primary)', textDecoration: 'none', fontWeight: '700' },
 };

@@ -26,11 +26,10 @@ function saveUploadedRestaurantImage(array $file): string
     ];
 
     if (!isset($extMap[$mime])) {
-        sendJson(['error' => 'Unsupported image type. Upload JPG, PNG, WebP, or GIF.'], 400);
+        sendJson(['error' => 'Unsupported image type. Please upload JPG, PNG, WebP, or GIF.'], 400);
     }
 
-    // Save images inside htdocs/upload/restaurants
-    $uploadDir = __DIR__ . DIRECTORY_SEPARATOR . 'upload' . DIRECTORY_SEPARATOR . 'restaurants';
+    $uploadDir = __DIR__ . DIRECTORY_SEPARATOR . 'uploads' . DIRECTORY_SEPARATOR . 'restaurants';
 
     if (!is_dir($uploadDir) && !mkdir($uploadDir, 0775, true) && !is_dir($uploadDir)) {
         sendJson(['error' => 'Failed to create upload directory.'], 500);
@@ -43,7 +42,7 @@ function saveUploadedRestaurantImage(array $file): string
         sendJson(['error' => 'Failed to save uploaded image.'], 500);
     }
 
-    return '/upload/restaurants/' . $filename;
+    return '/uploads/restaurants/' . $filename;
 }
 
 try {
@@ -71,7 +70,7 @@ try {
             }
 
             if ($restaurantId > 0 && $restaurantId !== $ownerResId) {
-                sendJson(['error' => 'You can only update your own restaurant image.'], 403);
+                sendJson(['error' => 'Forbidden: you can only update your own restaurant image.'], 403);
             }
 
             $restaurantId = $ownerResId;
@@ -89,7 +88,7 @@ try {
                 : trim((string) ($body['image_url'] ?? ''));
 
             if ($imageUrl === '') {
-                sendJson(['error' => 'Provide an image file or valid image URL.'], 400);
+                sendJson(['error' => 'Provide an image file or a valid image URL.'], 400);
             }
         }
 
@@ -239,31 +238,77 @@ try {
         ]);
     }
 
-    // Public restaurant list with image URL
-    $stmt = $pdo->query(
-        "SELECT
-            restaurant_id AS id,
-            name,
-            cuisine,
-            area_name,
-            address,
-            rating,
-            delivery_time_mins,
-            delivery_fee,
-            is_open,
-            image_url
-         FROM restaurants
-         WHERE approval_status = 'Approved'
-         ORDER BY restaurant_id ASC"
-    );
+    $hasReviewsTable = false;
+    try {
+        $chk = $pdo->query("SHOW TABLES LIKE 'reviews'");
+        $hasReviewsTable = (bool) $chk->fetchColumn();
+    } catch (Throwable) {
+        $hasReviewsTable = false;
+    }
 
-    $restaurants = $stmt->fetchAll();
+    if ($hasReviewsTable) {
+        $stmt = $pdo->query(
+            "SELECT
+                r.restaurant_id AS id,
+                r.name,
+                r.cuisine,
+                r.area_name,
+                r.address,
+                COALESCE(ROUND(AVG(rv.rating), 1), r.rating) AS rating,
+                COALESCE(ROUND(AVG(rv.rating), 1), r.rating) AS avg_rating,
+                COUNT(rv.review_id) AS review_count,
+                r.delivery_time_mins,
+                r.delivery_fee,
+                r.is_open,
+                r.image_url
+             FROM restaurants r
+             LEFT JOIN reviews rv ON rv.restaurant_id = r.restaurant_id
+             WHERE r.approval_status = 'Approved'
+             GROUP BY
+                r.restaurant_id, r.name, r.cuisine, r.area_name, r.address,
+                r.rating, r.delivery_time_mins, r.delivery_fee, r.is_open, r.image_url
+             ORDER BY r.restaurant_id ASC"
+        );
+    } else {
+        $stmt = $pdo->query(
+            "SELECT
+                restaurant_id AS id,
+                name,
+                cuisine,
+                area_name,
+                address,
+                rating,
+                rating AS avg_rating,
+                0 AS review_count,
+                delivery_time_mins,
+                delivery_fee,
+                is_open,
+                image_url
+             FROM restaurants
+             WHERE approval_status = 'Approved'
+             ORDER BY restaurant_id ASC"
+        );
+    }
+
+    $restaurants = array_map(static function (array $row): array {
+        $mins = (int) ($row['delivery_time_mins'] ?? 30);
+        $low = max(10, $mins - 5);
+        $high = $mins + 5;
+        $row['id'] = (int) $row['id'];
+        $row['rating'] = (float) ($row['rating'] ?? 4.5);
+        $row['avg_rating'] = (float) ($row['avg_rating'] ?? $row['rating']);
+        $row['review_count'] = (int) ($row['review_count'] ?? 0);
+        $row['delivery_time_mins'] = $mins;
+        $row['delivery_time'] = "{$low}-{$high} mins";
+        $row['delivery_fee'] = (int) ($row['delivery_fee'] ?? 150);
+        $row['is_open'] = (int) ($row['is_open'] ?? 1);
+        return $row;
+    }, $stmt->fetchAll());
 
     sendJson(['restaurants' => $restaurants]);
-
 } catch (Throwable $e) {
     sendJson([
         'error' => 'Database error',
-        'message' => $e->getMessage()
+        'message' => $e->getMessage(),
     ], 500);
 }

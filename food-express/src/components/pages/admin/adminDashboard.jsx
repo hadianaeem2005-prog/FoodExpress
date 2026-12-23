@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+﻿import { useEffect, useState } from 'react';
 import {
   DollarSign,
   ShoppingBag,
@@ -138,7 +138,7 @@ export default function AdminDashboard() {
                   <div style={styles.kpiTop}>
                     <span style={styles.kpiLabel}>{kpi.label}</span>
                     <div style={styles.iconBox}>
-                      <IconComponent size={18} color="#CCFF00" />
+                      <IconComponent size={18} color="var(--primary)" />
                     </div>
                   </div>
                   <div style={styles.kpiValue}>{kpi.value}</div>
@@ -194,7 +194,7 @@ const styles = {
   container: { minHeight: '100vh', backgroundColor: 'var(--bg-dark)', color: 'var(--text-main)', padding: '30px 20px 60px 20px' },
   wrapper: { maxWidth: '1150px', margin: '0 auto' },
   headerRow: { display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '16px', marginBottom: '28px' },
-  roleBadge: { backgroundColor: 'rgba(204, 255, 0, 0.12)', color: 'var(--primary)', border: '1px solid rgba(204, 255, 0, 0.3)', padding: '4px 10px', borderRadius: '8px', fontSize: '11px', fontWeight: '700' },
+  roleBadge: { backgroundColor: 'var(--primary-soft)', color: 'var(--primary)', border: '1px solid var(--primary-soft)', padding: '4px 10px', borderRadius: '8px', fontSize: '11px', fontWeight: '700' },
   title: { fontSize: '30px', fontWeight: '800', margin: '8px 0 4px 0' },
   subtitle: { color: 'var(--text-muted)', fontSize: '14px', margin: 0 },
   errorBanner: { backgroundColor: 'rgba(255, 107, 107, 0.12)', border: '1px solid rgba(255, 107, 107, 0.4)', color: '#FF8585', padding: '12px 16px', borderRadius: '12px', fontSize: '13px', marginBottom: '20px' },
@@ -205,7 +205,7 @@ const styles = {
   kpiCard: { backgroundColor: 'var(--bg-card)', border: '1px solid var(--border-color)', borderRadius: '16px', padding: '20px' },
   kpiTop: { display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px' },
   kpiLabel: { fontSize: '13px', color: 'var(--text-muted)', fontWeight: '600' },
-  iconBox: { width: '36px', height: '36px', borderRadius: '10px', backgroundColor: 'rgba(204, 255, 0, 0.1)', display: 'flex', justifyContent: 'center', alignItems: 'center' },
+  iconBox: { width: '36px', height: '36px', borderRadius: '10px', backgroundColor: 'var(--primary-soft)', display: 'flex', justifyContent: 'center', alignItems: 'center' },
   kpiValue: { fontSize: '25px', fontWeight: '800', marginBottom: '6px' },
   kpiSub: { fontSize: '12px', color: 'var(--primary)', fontWeight: '600' },
   card: { backgroundColor: 'var(--bg-card)', border: '1px solid var(--border-color)', borderRadius: '18px', padding: '24px' },

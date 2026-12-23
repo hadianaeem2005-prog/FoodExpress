@@ -34,7 +34,7 @@ try {
 
         if ($view === 'onboarding') {
             $restaurants = $pdo->query(
-                'SELECT restaurant_id, name, cuisine, area_name, address, approval_status
+                'SELECT restaurant_id, name, cuisine, area_name, address, approval_status, image_url
                  FROM restaurants
                  ORDER BY restaurant_id DESC'
             )->fetchAll();
@@ -150,20 +150,22 @@ try {
             $areaName = trim((string) ($body['area_name'] ?? $body['city'] ?? 'Lahore'));
             $address = trim((string) ($body['address'] ?? $areaName));
             $cuisine = trim((string) ($body['cuisine'] ?? 'Multi-Cuisine'));
+            $imageUrl = trim((string) ($body['image_url'] ?? ''));
 
             if ($name === '') {
                 sendJson(['error' => 'Restaurant name is required'], 400);
             }
 
             $stmt = $pdo->prepare(
-                "INSERT INTO restaurants (owner_id, name, cuisine, area_name, address, rating, delivery_time_mins, delivery_fee, is_open, approval_status)
-                 VALUES (NULL, :name, :cuisine, :area_name, :address, 4.6, 30, 150, 1, 'Pending')"
+                "INSERT INTO restaurants (owner_id, name, cuisine, area_name, address, rating, delivery_time_mins, delivery_fee, is_open, approval_status, image_url)
+                 VALUES (NULL, :name, :cuisine, :area_name, :address, 4.6, 30, 150, 1, 'Pending', :image_url)"
             );
             $stmt->execute([
                 'name' => $name,
                 'cuisine' => $cuisine !== '' ? $cuisine : 'Multi-Cuisine',
                 'area_name' => $areaName !== '' ? $areaName : 'Lahore',
                 'address' => $address !== '' ? $address : 'Lahore',
+                'image_url' => $imageUrl !== '' ? $imageUrl : null,
             ]);
 
             sendJson([

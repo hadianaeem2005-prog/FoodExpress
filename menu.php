@@ -33,19 +33,37 @@ try {
             $restaurantId = resolveOwnerRestaurantId($pdo, $user);
         }
 
+        $cols = [];
+        try {
+            $colRows = $pdo->query('SHOW COLUMNS FROM menu_items')->fetchAll();
+            foreach ($colRows as $col) {
+                if (isset($col['Field'])) {
+                    $cols[(string) $col['Field']] = true;
+                }
+            }
+        } catch (Throwable) {
+            $cols = [];
+        }
+
+        $extraSelect = '';
+        $extraSelect .= isset($cols['image_url']) ? ', image_url' : ', NULL AS image_url';
+        $extraSelect .= isset($cols['prep_time_mins']) ? ', prep_time_mins' : ', 20 AS prep_time_mins';
+        $extraSelect .= isset($cols['dietary_tags']) ? ', dietary_tags' : ", '' AS dietary_tags";
+        $extraSelect .= isset($cols['is_popular']) ? ', is_popular' : ', 0 AS is_popular';
+
         if ($restaurantId > 0) {
             $stmt = $pdo->prepare(
-                'SELECT item_id AS id, restaurant_id, name, category, description, price, is_available
+                "SELECT item_id AS id, restaurant_id, name, category, description, price, is_available{$extraSelect}
                  FROM menu_items
                  WHERE restaurant_id = :restaurant_id
-                 ORDER BY item_id ASC'
+                 ORDER BY category ASC, item_id ASC"
             );
             $stmt->execute(['restaurant_id' => $restaurantId]);
         } else {
             $stmt = $pdo->query(
-                'SELECT item_id AS id, restaurant_id, name, category, description, price, is_available
+                "SELECT item_id AS id, restaurant_id, name, category, description, price, is_available{$extraSelect}
                  FROM menu_items
-                 ORDER BY item_id ASC'
+                 ORDER BY restaurant_id ASC, item_id ASC"
             );
         }
 

@@ -1,4 +1,4 @@
-import { useEffect, useState, useCallback } from 'react';
+﻿import { useEffect, useState, useCallback } from 'react';
 import { ArrowLeft, Check, XCircle, ChefHat, Bike, Clock, RefreshCw } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { apiFetch } from '../../../api/client';
@@ -134,9 +134,9 @@ export default function RestaurantOrders() {
         };
       case 'Preparing':
         return {
-          backgroundColor: 'rgba(204, 255, 0, 0.15)',
-          color: '#CCFF00',
-          border: '1px solid #CCFF00',
+          backgroundColor: 'var(--primary-soft)',
+          color: 'var(--primary)',
+          border: '1px solid var(--primary)',
         };
       case 'Out for Delivery':
       case 'Delivered':
@@ -267,7 +267,7 @@ const styles = {
   title: { fontSize: '28px', fontWeight: '800', margin: '0 0 6px 0' },
   subtitle: { color: 'var(--text-muted)', fontSize: '14px', margin: '0 0 20px 0' },
   errorBanner: { backgroundColor: 'rgba(239, 68, 68, 0.14)', border: '1px solid rgba(239, 68, 68, 0.45)', color: '#FCA5A5', padding: '12px 16px', borderRadius: '12px', fontSize: '13px', marginBottom: '20px' },
-  noticeBanner: { backgroundColor: 'rgba(204, 255, 0, 0.1)', border: '1px solid rgba(204, 255, 0, 0.35)', color: 'var(--primary)', padding: '12px 16px', borderRadius: '12px', fontSize: '13px', marginBottom: '20px' },
+  noticeBanner: { backgroundColor: 'var(--primary-soft)', border: '1px solid var(--primary-soft)', color: 'var(--primary)', padding: '12px 16px', borderRadius: '12px', fontSize: '13px', marginBottom: '20px' },
   emptyBox: { backgroundColor: 'var(--bg-card)', border: '1px solid var(--border-color)', borderRadius: '16px', padding: '36px', textAlign: 'center', color: 'var(--text-muted)' },
   ordersGrid: { display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: '20px' },
   orderCard: { backgroundColor: 'var(--bg-card)', border: '1px solid var(--border-color)', borderRadius: '18px', padding: '22px', display: 'flex', flexDirection: 'column', justifyContent: 'space-between', gap: '16px' },

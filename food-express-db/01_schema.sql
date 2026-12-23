@@ -9,12 +9,44 @@ CREATE TABLE IF NOT EXISTS users (
   user_id INT AUTO_INCREMENT PRIMARY KEY,
   full_name VARCHAR(120) NOT NULL,
   email VARCHAR(150) NOT NULL UNIQUE,
-  phone VARCHAR(30) NOT NULL,
-  password_hash VARCHAR(255) NOT NULL,
+  phone VARCHAR(30) NOT NULL DEFAULT '',
+  phone_normalized VARCHAR(30) DEFAULT NULL UNIQUE,
+  password_hash VARCHAR(255) DEFAULT NULL,
   role ENUM('customer', 'restaurant', 'rider', 'admin') NOT NULL DEFAULT 'customer',
   delivery_address VARCHAR(255) DEFAULT NULL,
   is_online TINYINT(1) NOT NULL DEFAULT 1,
+  auth_provider ENUM('local', 'google') NOT NULL DEFAULT 'local',
+  google_id VARCHAR(255) DEFAULT NULL UNIQUE,
+  email_verified_at DATETIME DEFAULT NULL,
   created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+
+-- 1b. Email Verification & Password Reset Codes (6-digit, 10-minute expiry)
+CREATE TABLE IF NOT EXISTS auth_codes (
+  code_id INT AUTO_INCREMENT PRIMARY KEY,
+  user_id INT NOT NULL,
+  email VARCHAR(150) NOT NULL,
+  purpose ENUM('email_verify', 'password_reset') NOT NULL,
+  code_hash VARCHAR(255) NOT NULL,
+  expires_at DATETIME NOT NULL,
+  attempts INT NOT NULL DEFAULT 0,
+  used_at DATETIME DEFAULT NULL,
+  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  INDEX idx_auth_codes_lookup (email, purpose, used_at),
+  CONSTRAINT fk_auth_codes_user FOREIGN KEY (user_id) REFERENCES users(user_id)
+    ON DELETE CASCADE
+);
+
+-- 1c. Failed Auth Rate Limiting
+CREATE TABLE IF NOT EXISTS auth_attempts (
+  attempt_id INT AUTO_INCREMENT PRIMARY KEY,
+  identifier VARCHAR(190) NOT NULL,
+  ip_address VARCHAR(45) NOT NULL,
+  attempt_type ENUM('login', 'code') NOT NULL,
+  failed_count INT NOT NULL DEFAULT 0,
+  locked_until DATETIME DEFAULT NULL,
+  updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  UNIQUE KEY uq_auth_attempt (identifier, ip_address, attempt_type)
 );
 
 -- 2. Restaurants
@@ -30,6 +62,7 @@ CREATE TABLE IF NOT EXISTS restaurants (
   delivery_fee INT NOT NULL DEFAULT 150,
   is_open TINYINT(1) NOT NULL DEFAULT 1,
   approval_status ENUM('Pending', 'Approved', 'Rejected') NOT NULL DEFAULT 'Approved',
+  image_url VARCHAR(500) DEFAULT NULL,
   created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
   CONSTRAINT fk_restaurants_owner FOREIGN KEY (owner_id) REFERENCES users(user_id)
     ON DELETE SET NULL
@@ -44,6 +77,10 @@ CREATE TABLE IF NOT EXISTS menu_items (
   description VARCHAR(255) DEFAULT NULL,
   price INT NOT NULL,
   is_available TINYINT(1) NOT NULL DEFAULT 1,
+  image_url VARCHAR(500) DEFAULT NULL,
+  prep_time_mins INT NOT NULL DEFAULT 20,
+  dietary_tags VARCHAR(200) NOT NULL DEFAULT '',
+  is_popular TINYINT(1) NOT NULL DEFAULT 0,
   created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
   CONSTRAINT fk_menu_restaurant FOREIGN KEY (restaurant_id) REFERENCES restaurants(restaurant_id)
     ON DELETE CASCADE
@@ -103,4 +140,22 @@ CREATE TABLE IF NOT EXISTS order_items (
     ON DELETE CASCADE,
   CONSTRAINT fk_order_items_item FOREIGN KEY (item_id) REFERENCES menu_items(item_id)
     ON DELETE RESTRICT
+);
+
+-- 7. Reviews
+CREATE TABLE IF NOT EXISTS reviews (
+  review_id INT AUTO_INCREMENT PRIMARY KEY,
+  restaurant_id INT NOT NULL,
+  user_id INT NOT NULL,
+  reviewer_name VARCHAR(120) NOT NULL,
+  rating TINYINT UNSIGNED NOT NULL,
+  dish_name VARCHAR(120) DEFAULT NULL,
+  comment TEXT NOT NULL,
+  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  INDEX idx_reviews_restaurant (restaurant_id, created_at),
+  INDEX idx_reviews_user (user_id),
+  CONSTRAINT fk_reviews_restaurant FOREIGN KEY (restaurant_id) REFERENCES restaurants(restaurant_id)
+    ON DELETE CASCADE,
+  CONSTRAINT fk_reviews_user FOREIGN KEY (user_id) REFERENCES users(user_id)
+    ON DELETE CASCADE
 );

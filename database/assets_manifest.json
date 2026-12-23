@@ -1,0 +1,20 @@
+{
+  "restaurant_images": {
+    "1": "/assets/images/restaurants/ember-smash-burgers.jpg",
+    "2": "/assets/images/restaurants/napoli-woodfire.jpg",
+    "3": "/assets/images/restaurants/karakoram-biryani-house.jpg",
+    "4": "/assets/images/restaurants/kuro-sushi-bar.jpg",
+    "5": "/assets/images/restaurants/akari-ramen-house.jpg",
+    "6": "/assets/images/restaurants/smokehouse-bbq-co.jpg",
+    "7": "/assets/images/restaurants/verde-grain-bowls.jpg",
+    "8": "/assets/images/restaurants/velour-dessert-atelier.jpg",
+    "9": "/assets/images/restaurants/roast-and-ritual-cafe.jpg",
+    "10": "/assets/images/restaurants/spice-route-karahi.jpg",
+    "11": "/assets/images/restaurants/bao-and-wok-kitchen.jpg",
+    "12": "/assets/images/restaurants/saffron-taco-lab.jpg",
+    "13": "/assets/images/restaurants/cedar-mezze-grill.jpg",
+    "14": "/assets/images/restaurants/golden-crisp-chicken.jpg"
+  },
+  "item_images_count": 140,
+  "total_unique_hashes": 152
+}

@@ -1,4 +1,4 @@
-import { NavLink, Link, useNavigate } from 'react-router-dom';
+import { NavLink, Link, useLocation, useNavigate } from 'react-router-dom';
 import { LogOut, User } from 'lucide-react';
 import { ROLE_LABELS, getHomeRouteForRole, useAuth } from '../context/authStore';
 import { useCart } from '../context/cartStore';
@@ -7,6 +7,7 @@ const ROLE_MENUS = {
   customer: [
     { to: '/', label: 'Home', end: true },
     { to: '/menu', label: 'Menu' },
+    { to: '/reviews', label: 'Reviews' },
     { to: '/checkout', label: 'Checkout' },
     { to: '/tracking', label: 'Track Order' },
     { to: '/history', label: 'History' },
@@ -15,22 +16,31 @@ const ROLE_MENUS = {
     { to: '/owner', label: 'Dashboard', end: true },
     { to: '/owner/menu', label: 'Manage Menu' },
     { to: '/owner/orders', label: 'Orders' },
+    { to: '/reviews', label: 'Reviews' },
   ],
   rider: [
     { to: '/rider', label: 'Dashboard', end: true },
     { to: '/rider/deliveries', label: 'Deliveries' },
+    { to: '/reviews', label: 'Reviews' },
   ],
   admin: [
     { to: '/admin', label: 'Dashboard', end: true },
     { to: '/admin/onboarding', label: 'Onboarding' },
     { to: '/admin/orders', label: 'All Orders' },
+    { to: '/reviews', label: 'Reviews' },
   ],
 };
 
 export default function Navbar() {
   const navigate = useNavigate();
+  const location = useLocation();
   const { user, logout } = useAuth();
   const { totalItems, clearCart } = useCart();
+
+  // Keep the split-screen login landing page completely clean and full-bleed
+  if (!user && location.pathname === '/login') {
+    return null;
+  }
 
   const role = user?.role || null;
   const menuLinks = role ? ROLE_MENUS[role] || [] : [];
@@ -77,7 +87,7 @@ export default function Navbar() {
 
             <div style={styles.authRow}>
               <div style={styles.userBadge}>
-                <User size={14} color="#CCFF00" />
+                <User size={14} color="var(--primary)" />
                 <span style={styles.userName}>{user.full_name}</span>
                 <span style={styles.rolePill}>{ROLE_LABELS[role] || role}</span>
               </div>
@@ -177,7 +187,7 @@ const styles = {
     borderRadius: '7px',
   },
   activeLink: {
-    backgroundColor: 'rgba(204, 255, 0, 0.16)',
+    backgroundColor: 'var(--primary-soft)',
     color: 'var(--primary)',
   },
   authRow: {
@@ -203,7 +213,7 @@ const styles = {
   rolePill: {
     fontSize: '11px',
     fontWeight: '700',
-    backgroundColor: 'rgba(204, 255, 0, 0.14)',
+    backgroundColor: 'var(--primary-soft)',
     color: 'var(--primary)',
     padding: '2px 7px',
     borderRadius: '6px',

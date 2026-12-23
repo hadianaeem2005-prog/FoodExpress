@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+﻿import { useEffect, useState } from 'react';
 import {
   DollarSign,
   ShoppingBag,
@@ -7,9 +7,11 @@ import {
   UtensilsCrossed,
   ClipboardList,
   Star,
+  Image as ImageIcon,
 } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { apiFetch } from '../../../api/client';
+import { getRestaurantImage, saveRestaurantImage } from '../../../utils/restaurantImage';
 import '../../../index.css';
 
 const DEFAULT_STATS = [
@@ -21,14 +23,21 @@ const DEFAULT_STATS = [
 
 export default function OwnerDashboard() {
   const [restaurantInfo, setRestaurantInfo] = useState({
+    restaurantId: 0,
     name: 'Restaurant Portal',
+    cuisine: '',
     zone: '—',
+    imageUrl: '',
     statusText: 'Loading...',
     activeOrdersCount: 0,
   });
   const [stats, setStats] = useState(DEFAULT_STATS);
   const [topDishes, setTopDishes] = useState([]);
   const [errorMsg, setErrorMsg] = useState('');
+  const [photoInputUrl, setPhotoInputUrl] = useState('');
+  const [photoFile, setPhotoFile] = useState(null);
+  const [photoNotice, setPhotoNotice] = useState('');
+  const [savingPhoto, setSavingPhoto] = useState(false);
 
   useEffect(() => {
     let active = true;
@@ -41,13 +50,17 @@ export default function OwnerDashboard() {
         if (data.restaurant) {
           setRestaurantInfo((prev) => ({
             ...prev,
+            restaurantId: Number(data.restaurant.restaurant_id ?? prev.restaurantId),
             name: data.restaurant.name || prev.name,
+            cuisine: data.restaurant.cuisine || prev.cuisine,
             zone: data.restaurant.area_name || data.restaurant.zone || prev.zone,
+            imageUrl: data.restaurant.image_url || '',
             statusText:
               data.restaurant.is_open === false || Number(data.restaurant.is_open) === 0
                 ? 'Closed'
                 : 'Open & Accepting Orders',
           }));
+          setPhotoInputUrl(data.restaurant.image_url || '');
         }
 
         if (Array.isArray(data.top_dishes) && data.top_dishes.length > 0) {
@@ -115,6 +128,29 @@ export default function OwnerDashboard() {
     };
   }, []);
 
+  const handleSavePhoto = async (clear = false) => {
+    setErrorMsg('');
+    setPhotoNotice('');
+    setSavingPhoto(true);
+    try {
+      const res = await saveRestaurantImage({
+        restaurantId: restaurantInfo.restaurantId,
+        imageUrl: photoInputUrl,
+        file: clear ? null : photoFile,
+        clear,
+      });
+      const nextUrl = res?.image_url || '';
+      setRestaurantInfo((prev) => ({ ...prev, imageUrl: nextUrl }));
+      setPhotoInputUrl(nextUrl);
+      setPhotoFile(null);
+      setPhotoNotice(clear ? 'Restaurant photo reset to default.' : 'Restaurant cover photo updated!');
+    } catch (err) {
+      setErrorMsg(err?.message || 'Could not update restaurant photo.');
+    } finally {
+      setSavingPhoto(false);
+    }
+  };
+
   const titleParts = restaurantInfo.name.split(' ');
   const firstWord = titleParts.shift() || 'Restaurant';
   const restTitle = titleParts.join(' ');
@@ -167,7 +203,7 @@ export default function OwnerDashboard() {
                 <div style={styles.statTop}>
                   <span style={styles.statLabel}>{stat.label}</span>
                   <div style={styles.iconCircle}>
-                    <IconComponent size={18} color="#CCFF00" />
+                    <IconComponent size={18} color="var(--primary)" />
                   </div>
                 </div>
                 <div style={styles.statValue}>{stat.value}</div>
@@ -177,6 +213,62 @@ export default function OwnerDashboard() {
               </div>
             );
           })}
+        </div>
+
+        {/* Restaurant Cover Photo */}
+        <div style={{ ...styles.card, marginBottom: '24px' }}>
+          <h3 style={styles.sectionTitle}>Restaurant Cover Photo</h3>
+          <div style={styles.photoRow}>
+            <img
+              src={getRestaurantImage(
+                {
+                  restaurant_id: restaurantInfo.restaurantId,
+                  cuisine: restaurantInfo.cuisine,
+                  image_url: restaurantInfo.imageUrl,
+                },
+                restaurantInfo.restaurantId
+              )}
+              alt={restaurantInfo.name}
+              style={styles.coverPreview}
+            />
+            <div style={styles.photoControls}>
+              <input
+                type="url"
+                placeholder="Paste image URL (https://...)"
+                value={photoInputUrl}
+                onChange={(e) => setPhotoInputUrl(e.target.value)}
+                style={styles.photoInput}
+              />
+              <div style={styles.photoBtns}>
+                <label style={styles.secondaryBtn}>
+                  <ImageIcon size={15} /> {photoFile ? photoFile.name : 'Upload from Laptop'}
+                  <input
+                    type="file"
+                    accept="image/*"
+                    onChange={(e) => setPhotoFile(e.target.files?.[0] || null)}
+                    style={{ display: 'none' }}
+                  />
+                </label>
+                <button
+                  type="button"
+                  disabled={savingPhoto}
+                  onClick={() => handleSavePhoto(false)}
+                  style={styles.savePhotoBtn}
+                >
+                  {savingPhoto ? 'Saving...' : 'Save Photo'}
+                </button>
+                <button
+                  type="button"
+                  disabled={savingPhoto}
+                  onClick={() => handleSavePhoto(true)}
+                  style={styles.secondaryBtn}
+                >
+                  Reset
+                </button>
+              </div>
+              {photoNotice && <div style={styles.photoSuccess}>{photoNotice}</div>}
+            </div>
+          </div>
         </div>
 
         {/* Sales Summary View (v_restaurant_sales) */}
@@ -232,9 +324,9 @@ const styles = {
     marginBottom: '28px',
   },
   roleBadge: {
-    backgroundColor: 'rgba(204, 255, 0, 0.12)',
+    backgroundColor: 'var(--primary-soft)',
     color: 'var(--primary)',
-    border: '1px solid rgba(204, 255, 0, 0.3)',
+    border: '1px solid var(--primary-soft)',
     padding: '4px 10px',
     borderRadius: '8px',
     fontSize: '11px',
@@ -260,25 +352,30 @@ const styles = {
     alignItems: 'center',
     gap: '8px',
     backgroundColor: 'var(--primary)',
-    color: '#000000',
+    color: 'var(--primary-ink)',
+    border: '1px solid var(--primary-bright)',
     textDecoration: 'none',
     padding: '11px 18px',
     borderRadius: '12px',
-    fontWeight: '700',
+    fontWeight: '800',
     fontSize: '14px',
+    boxShadow: '0 4px 14px -4px rgba(16, 185, 129, 0.45)',
+    cursor: 'pointer',
   },
   secondaryBtn: {
     display: 'inline-flex',
     alignItems: 'center',
     gap: '8px',
-    backgroundColor: 'var(--bg-card)',
+    backgroundColor: '#14201C',
     color: 'var(--text-main)',
-    border: '1px solid var(--border-color)',
+    border: '1px solid var(--border-strong)',
     textDecoration: 'none',
     padding: '11px 18px',
     borderRadius: '12px',
-    fontWeight: '600',
+    fontWeight: '700',
     fontSize: '14px',
+    boxShadow: 'inset 0 1px 0 rgba(255, 255, 255, 0.06)',
+    cursor: 'pointer',
   },
   statsGrid: {
     display: 'grid',
@@ -307,7 +404,7 @@ const styles = {
     width: '36px',
     height: '36px',
     borderRadius: '10px',
-    backgroundColor: 'rgba(204, 255, 0, 0.1)',
+    backgroundColor: 'var(--primary-soft)',
     display: 'flex',
     justifyContent: 'center',
     alignItems: 'center',
@@ -356,5 +453,56 @@ const styles = {
   td: {
     padding: '14px 12px',
     fontSize: '14px',
+  },
+  photoRow: {
+    display: 'flex',
+    gap: '20px',
+    alignItems: 'center',
+    flexWrap: 'wrap',
+  },
+  coverPreview: {
+    width: '180px',
+    height: '110px',
+    objectFit: 'cover',
+    borderRadius: '14px',
+    border: '1px solid var(--border-color)',
+    flexShrink: 0,
+  },
+  photoControls: {
+    flex: 1,
+    minWidth: '260px',
+    display: 'flex',
+    flexDirection: 'column',
+    gap: '10px',
+  },
+  photoInput: {
+    backgroundColor: 'var(--bg-dark)',
+    color: 'var(--text-main)',
+    border: '1px solid var(--border-color)',
+    borderRadius: '10px',
+    padding: '10px 14px',
+    fontSize: '14px',
+    outline: 'none',
+  },
+  photoBtns: {
+    display: 'flex',
+    gap: '10px',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+  },
+  savePhotoBtn: {
+    backgroundColor: 'var(--primary)',
+    color: '#000000',
+    border: 'none',
+    borderRadius: '12px',
+    padding: '11px 18px',
+    fontWeight: '700',
+    fontSize: '14px',
+    cursor: 'pointer',
+  },
+  photoSuccess: {
+    color: 'var(--primary)',
+    fontSize: '13px',
+    fontWeight: '600',
   },
 };

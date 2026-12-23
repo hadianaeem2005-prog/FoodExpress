@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+﻿import { useEffect, useState } from 'react';
 import { Plus, Edit3, Trash2, ArrowLeft, Check, X } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { apiFetch } from '../../../api/client';
@@ -205,11 +205,14 @@ export default function ManageMenu() {
             onChange={(e) => setNewCategory(e.target.value)}
             style={styles.select}
           >
+            <option value="Starters">Starters</option>
+            <option value="Mains">Mains</option>
+            <option value="Sides">Sides</option>
+            <option value="Drinks">Drinks</option>
+            <option value="Desserts">Desserts</option>
             <option value="Burgers">Burgers</option>
             <option value="Pizza">Pizza</option>
-            <option value="Sides">Sides</option>
             <option value="Deals">Deals</option>
-            <option value="Drinks">Drinks</option>
           </select>
           <input
             type="number"
@@ -280,9 +283,9 @@ export default function ManageMenu() {
                       onClick={() => toggleAvailability(item.id)}
                       style={{
                         ...styles.toggleBtn,
-                        backgroundColor: item.available ? 'rgba(204, 255, 0, 0.15)' : 'rgba(255, 107, 107, 0.15)',
-                        color: item.available ? '#CCFF00' : '#FF6B6B',
-                        borderColor: item.available ? '#CCFF00' : '#FF6B6B',
+                        backgroundColor: item.available ? 'var(--primary-soft)' : 'rgba(255, 107, 107, 0.15)',
+                        color: item.available ? 'var(--primary)' : '#FF6B6B',
+                        borderColor: item.available ? 'var(--primary)' : '#FF6B6B',
                       }}
                     >
                       {item.available ? '● In Stock' : '○ Out of Stock'}
@@ -339,8 +342,8 @@ const styles = {
     margin: '0 0 20px 0',
   },
   noticeBanner: {
-    backgroundColor: 'rgba(204, 255, 0, 0.1)',
-    border: '1px solid rgba(204, 255, 0, 0.35)',
+    backgroundColor: 'var(--primary-soft)',
+    border: '1px solid var(--primary-soft)',
     color: 'var(--primary)',
     padding: '12px 16px',
     borderRadius: '12px',
