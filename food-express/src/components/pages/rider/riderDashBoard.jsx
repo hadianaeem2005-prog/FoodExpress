@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+﻿import { useEffect, useState } from 'react';
 import { Bike, DollarSign, CheckCircle, Star, MapPin, Navigation } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { apiFetch } from '../../../api/client';
@@ -138,9 +138,9 @@ export default function RiderDashboard() {
               onClick={handleToggleOnline}
               style={{
                 ...styles.statusToggle,
-                backgroundColor: isOnline ? 'rgba(204, 255, 0, 0.15)' : 'rgba(239, 68, 68, 0.15)',
-                color: isOnline ? '#CCFF00' : '#F87171',
-                borderColor: isOnline ? '#CCFF00' : '#F87171',
+                backgroundColor: isOnline ? 'var(--primary-soft)' : 'rgba(239, 68, 68, 0.15)',
+                color: isOnline ? 'var(--primary)' : '#F87171',
+                borderColor: isOnline ? 'var(--primary)' : '#F87171',
               }}
             >
               ● {isOnline ? 'Online & Available' : 'Offline'}
@@ -162,7 +162,7 @@ export default function RiderDashboard() {
                 <div style={styles.statTop}>
                   <span style={styles.statLabel}>{item.label}</span>
                   <div style={styles.iconCircle}>
-                    <IconComponent size={18} color="#CCFF00" />
+                    <IconComponent size={18} color="var(--primary)" />
                   </div>
                 </div>
                 <div style={styles.statValue}>{item.value}</div>
@@ -200,7 +200,7 @@ const styles = {
   container: { minHeight: '100vh', backgroundColor: 'var(--bg-dark)', color: 'var(--text-main)', padding: '30px 20px 60px 20px' },
   wrapper: { maxWidth: '1100px', margin: '0 auto' },
   headerRow: { display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '16px', marginBottom: '28px' },
-  roleBadge: { backgroundColor: 'rgba(204, 255, 0, 0.12)', color: 'var(--primary)', border: '1px solid rgba(204, 255, 0, 0.3)', padding: '4px 10px', borderRadius: '8px', fontSize: '11px', fontWeight: '700' },
+  roleBadge: { backgroundColor: 'var(--primary-soft)', color: 'var(--primary)', border: '1px solid var(--primary-soft)', padding: '4px 10px', borderRadius: '8px', fontSize: '11px', fontWeight: '700' },
   title: { fontSize: '30px', fontWeight: '800', margin: '8px 0 4px 0' },
   subtitle: { color: 'var(--text-muted)', fontSize: '14px', margin: 0 },
   topControls: { display: 'flex', gap: '12px', alignItems: 'center', flexWrap: 'wrap' },
@@ -211,10 +211,10 @@ const styles = {
   statCard: { backgroundColor: 'var(--bg-card)', border: '1px solid var(--border-color)', borderRadius: '16px', padding: '22px' },
   statTop: { display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px' },
   statLabel: { fontSize: '13px', color: 'var(--text-muted)', fontWeight: '600' },
-  iconCircle: { width: '36px', height: '36px', borderRadius: '10px', backgroundColor: 'rgba(204, 255, 0, 0.1)', display: 'flex', justifyContent: 'center', alignItems: 'center' },
+  iconCircle: { width: '36px', height: '36px', borderRadius: '10px', backgroundColor: 'var(--primary-soft)', display: 'flex', justifyContent: 'center', alignItems: 'center' },
   statValue: { fontSize: '28px', fontWeight: '800', marginBottom: '6px' },
   statSub: { fontSize: '12px', color: 'var(--primary)', fontWeight: '600' },
-  dispatchBanner: { backgroundColor: 'var(--bg-card)', border: '1px solid rgba(204, 255, 0, 0.35)', borderRadius: '18px', padding: '22px 24px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '16px' },
+  dispatchBanner: { backgroundColor: 'var(--bg-card)', border: '1px solid var(--primary-soft)', borderRadius: '18px', padding: '22px 24px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '16px' },
   bikeBox: { width: '48px', height: '48px', borderRadius: '12px', backgroundColor: 'var(--primary)', display: 'flex', justifyContent: 'center', alignItems: 'center', flexShrink: 0 },
   dispatchBtn: { backgroundColor: 'var(--primary)', color: '#000000', textDecoration: 'none', padding: '11px 18px', borderRadius: '12px', fontWeight: '700', fontSize: '14px' },
 };

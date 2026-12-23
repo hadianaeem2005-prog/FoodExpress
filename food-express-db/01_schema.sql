@@ -77,6 +77,10 @@ CREATE TABLE IF NOT EXISTS menu_items (
   description VARCHAR(255) DEFAULT NULL,
   price INT NOT NULL,
   is_available TINYINT(1) NOT NULL DEFAULT 1,
+  image_url VARCHAR(500) DEFAULT NULL,
+  prep_time_mins INT NOT NULL DEFAULT 20,
+  dietary_tags VARCHAR(200) NOT NULL DEFAULT '',
+  is_popular TINYINT(1) NOT NULL DEFAULT 0,
   created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
   CONSTRAINT fk_menu_restaurant FOREIGN KEY (restaurant_id) REFERENCES restaurants(restaurant_id)
     ON DELETE CASCADE
@@ -136,4 +140,22 @@ CREATE TABLE IF NOT EXISTS order_items (
     ON DELETE CASCADE,
   CONSTRAINT fk_order_items_item FOREIGN KEY (item_id) REFERENCES menu_items(item_id)
     ON DELETE RESTRICT
+);
+
+-- 7. Reviews
+CREATE TABLE IF NOT EXISTS reviews (
+  review_id INT AUTO_INCREMENT PRIMARY KEY,
+  restaurant_id INT NOT NULL,
+  user_id INT NOT NULL,
+  reviewer_name VARCHAR(120) NOT NULL,
+  rating TINYINT UNSIGNED NOT NULL,
+  dish_name VARCHAR(120) DEFAULT NULL,
+  comment TEXT NOT NULL,
+  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  INDEX idx_reviews_restaurant (restaurant_id, created_at),
+  INDEX idx_reviews_user (user_id),
+  CONSTRAINT fk_reviews_restaurant FOREIGN KEY (restaurant_id) REFERENCES restaurants(restaurant_id)
+    ON DELETE CASCADE,
+  CONSTRAINT fk_reviews_user FOREIGN KEY (user_id) REFERENCES users(user_id)
+    ON DELETE CASCADE
 );

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+﻿import { useEffect, useState } from 'react';
 import { ArrowLeft, MapPin, Navigation, CheckCircle2, Package } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { apiFetch } from '../../../api/client';
@@ -101,7 +101,7 @@ export default function AssignedDeliveries() {
 
                 <div style={styles.routeBox}>
                   <div style={styles.routeRow}>
-                    <Package size={16} color="#CCFF00" />
+                    <Package size={16} color="var(--primary)" />
                     <div>
                       <div style={styles.routeLabel}>PICKUP LOCATION</div>
                       <div style={styles.routeAddr}>{del.pickupAddress}</div>
@@ -169,7 +169,7 @@ const styles = {
   cardHeader: { display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '10px', marginBottom: '16px' },
   orderBadge: { fontSize: '12px', fontWeight: '800', color: 'var(--primary)' },
   resTitle: { fontSize: '18px', fontWeight: '700', margin: '2px 0 0 0' },
-  feeBadge: { backgroundColor: 'rgba(204, 255, 0, 0.12)', color: 'var(--primary)', border: '1px solid rgba(204, 255, 0, 0.3)', padding: '5px 12px', borderRadius: '20px', fontSize: '12px', fontWeight: '700' },
+  feeBadge: { backgroundColor: 'var(--primary-soft)', color: 'var(--primary)', border: '1px solid var(--primary-soft)', padding: '5px 12px', borderRadius: '20px', fontSize: '12px', fontWeight: '700' },
   routeBox: { display: 'flex', flexDirection: 'column', gap: '14px', backgroundColor: 'var(--bg-dark)', border: '1px solid var(--border-color)', borderRadius: '12px', padding: '14px', marginBottom: '18px' },
   routeRow: { display: 'flex', alignItems: 'flex-start', gap: '10px' },
   routeLabel: { fontSize: '11px', fontWeight: '700', color: 'var(--text-muted)', letterSpacing: '0.4px' },

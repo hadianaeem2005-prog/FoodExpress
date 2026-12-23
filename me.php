@@ -625,5 +625,15 @@ try {
 
     sendJson(['error' => 'Method not allowed'], 405);
 } catch (Throwable $e) {
-    sendJson(['error' => 'Database error', 'message' => $e->getMessage()], 500);
+    $rawMsg = $e->getMessage();
+    $isConnRefused = str_contains($rawMsg, '2002') || stripos($rawMsg, 'refused') !== false;
+    $friendlyMsg = $isConnRefused
+        ? 'MySQL database is offline. Please start MySQL in the XAMPP Control Panel and try again.'
+        : 'Database error';
+
+    sendJson([
+        'error' => $friendlyMsg,
+        'message' => $rawMsg,
+        'csrf_token' => getCsrfToken(),
+    ], 500);
 }

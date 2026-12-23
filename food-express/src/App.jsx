@@ -1,3 +1,4 @@
+import { useEffect } from "react";
 import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
 import Navbar from "./components/Navbar";
 import { AuthProvider } from "./context/AuthContext";
@@ -10,6 +11,7 @@ import RestaurantMenu from "./components/pages/customer/restaurantMenu";
 import Checkout from "./components/pages/customer/checkout";
 import OrderTracking from "./components/pages/customer/orderTracking";
 import OrderHistory from "./components/pages/customer/orderHistory";
+import Reviews from "./components/pages/customer/reviews";
 import Login from "./components/pages/customer/login";
 import Register from "./components/pages/customer/register";
 import VerifyEmail from "./components/pages/customer/verifyEmail";
@@ -92,13 +94,29 @@ function FallbackRedirect() {
   return <Navigate to={getHomeRouteForRole(user.role)} replace />;
 }
 
+function RoleThemeShell({ children }) {
+  const { user } = useAuth();
+  const activeRole = user?.role || "customer";
+
+  useEffect(() => {
+    document.documentElement.setAttribute("data-role", activeRole);
+  }, [activeRole]);
+
+  return (
+    <div className="fe-role-shell" data-role={activeRole}>
+      {children}
+    </div>
+  );
+}
+
 export default function App() {
   return (
     <BrowserRouter>
       <AuthProvider>
         <CartProvider>
-          <Navbar />
-          <Routes>
+          <RoleThemeShell>
+            <Navbar />
+            <Routes>
             {/* Public Auth Routes */}
             <Route
               path="/login"
@@ -191,6 +209,16 @@ export default function App() {
               }
             />
 
+            {/* Shared Reviews Route (all authenticated roles) */}
+            <Route
+              path="/reviews"
+              element={
+                <ProtectedRoute>
+                  <Reviews />
+                </ProtectedRoute>
+              }
+            />
+
             {/* Restaurant Owner Routes */}
             <Route
               path="/owner"
@@ -264,6 +292,7 @@ export default function App() {
             {/* Fallback for unknown paths */}
             <Route path="*" element={<FallbackRedirect />} />
           </Routes>
+          </RoleThemeShell>
         </CartProvider>
       </AuthProvider>
     </BrowserRouter>

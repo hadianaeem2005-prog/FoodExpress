@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+﻿import { useEffect, useState } from 'react';
 import {
   DollarSign,
   ShoppingBag,
@@ -203,7 +203,7 @@ export default function OwnerDashboard() {
                 <div style={styles.statTop}>
                   <span style={styles.statLabel}>{stat.label}</span>
                   <div style={styles.iconCircle}>
-                    <IconComponent size={18} color="#CCFF00" />
+                    <IconComponent size={18} color="var(--primary)" />
                   </div>
                 </div>
                 <div style={styles.statValue}>{stat.value}</div>
@@ -324,9 +324,9 @@ const styles = {
     marginBottom: '28px',
   },
   roleBadge: {
-    backgroundColor: 'rgba(204, 255, 0, 0.12)',
+    backgroundColor: 'var(--primary-soft)',
     color: 'var(--primary)',
-    border: '1px solid rgba(204, 255, 0, 0.3)',
+    border: '1px solid var(--primary-soft)',
     padding: '4px 10px',
     borderRadius: '8px',
     fontSize: '11px',
@@ -352,25 +352,30 @@ const styles = {
     alignItems: 'center',
     gap: '8px',
     backgroundColor: 'var(--primary)',
-    color: '#000000',
+    color: 'var(--primary-ink)',
+    border: '1px solid var(--primary-bright)',
     textDecoration: 'none',
     padding: '11px 18px',
     borderRadius: '12px',
-    fontWeight: '700',
+    fontWeight: '800',
     fontSize: '14px',
+    boxShadow: '0 4px 14px -4px rgba(16, 185, 129, 0.45)',
+    cursor: 'pointer',
   },
   secondaryBtn: {
     display: 'inline-flex',
     alignItems: 'center',
     gap: '8px',
-    backgroundColor: 'var(--bg-card)',
+    backgroundColor: '#14201C',
     color: 'var(--text-main)',
-    border: '1px solid var(--border-color)',
+    border: '1px solid var(--border-strong)',
     textDecoration: 'none',
     padding: '11px 18px',
     borderRadius: '12px',
-    fontWeight: '600',
+    fontWeight: '700',
     fontSize: '14px',
+    boxShadow: 'inset 0 1px 0 rgba(255, 255, 255, 0.06)',
+    cursor: 'pointer',
   },
   statsGrid: {
     display: 'grid',
@@ -399,7 +404,7 @@ const styles = {
     width: '36px',
     height: '36px',
     borderRadius: '10px',
-    backgroundColor: 'rgba(204, 255, 0, 0.1)',
+    backgroundColor: 'var(--primary-soft)',
     display: 'flex',
     justifyContent: 'center',
     alignItems: 'center',

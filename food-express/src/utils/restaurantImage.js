@@ -30,7 +30,7 @@ const GENERAL_FALLBACKS = [
   'https://images.unsplash.com/photo-1565299624946-b28f40a0ae38?auto=format&fit=crop&w=800&q=80',
 ];
 
-/** Resolve a stored image path (relative `/uploads/...` or full URL) for rendering. */
+/** Resolve a stored image path (relative `/uploads/...`, `/assets/...`, or full URL) for rendering. */
 export function resolveImageUrl(rawUrl) {
   const value = typeof rawUrl === 'string' ? rawUrl.trim() : '';
   if (!value) return '';

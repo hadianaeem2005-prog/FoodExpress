@@ -10,7 +10,7 @@ import {
   Store,
   Bike,
 } from 'lucide-react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { getHomeRouteForRole, useAuth } from '../../../context/authStore';
 import { validateEmail, validatePassword, validatePhone } from '../../../utils/authValidation';
 import GoogleSignInButton from '../../GoogleSignInButton';
@@ -24,9 +24,13 @@ const REGISTER_ROLES = [
 
 export default function Register() {
   const navigate = useNavigate();
+  const location = useLocation();
   const { register } = useAuth();
 
-  const [role, setRole] = useState('customer');
+  const [role, setRole] = useState(() => {
+    const incoming = location.state?.role;
+    return ['customer', 'restaurant', 'rider'].includes(incoming) ? incoming : 'customer';
+  });
   const [formData, setFormData] = useState({
     fullName: '',
     email: '',

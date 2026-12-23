@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+﻿import { useEffect, useState } from 'react';
 import { ArrowLeft, CheckCircle2, Store, Bike, Plus, Image as ImageIcon } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { apiFetch } from '../../../api/client';
@@ -216,7 +216,7 @@ export default function AdminOnboarding() {
         <div style={styles.twoCol}>
           <form onSubmit={handleAddRestaurant} style={styles.card}>
             <h3 style={styles.sectionTitle}>
-              <Store size={18} color="#CCFF00" /> Onboard Restaurant
+              <Store size={18} color="var(--primary)" /> Onboard Restaurant
             </h3>
             <div style={styles.formStack}>
               <input
@@ -249,7 +249,7 @@ export default function AdminOnboarding() {
                 style={styles.input}
               />
               <label style={styles.fileLabel}>
-                <ImageIcon size={15} color="#CCFF00" />
+                <ImageIcon size={15} color="var(--primary)" />
                 <span>{resImageFile ? resImageFile.name : 'Or upload photo from laptop (optional)'}</span>
                 <input
                   key={resFileKey}
@@ -267,7 +267,7 @@ export default function AdminOnboarding() {
 
           <form onSubmit={handleAddRider} style={styles.card}>
             <h3 style={styles.sectionTitle}>
-              <Bike size={18} color="#CCFF00" /> Onboard Rider
+              <Bike size={18} color="var(--primary)" /> Onboard Rider
             </h3>
             <div style={styles.formStack}>
               <input
@@ -369,7 +369,7 @@ export default function AdminOnboarding() {
                                   style={styles.miniInput}
                                 />
                                 <label style={styles.fileLabel}>
-                                  <ImageIcon size={14} color="#CCFF00" />
+                                  <ImageIcon size={14} color="var(--primary)" />
                                   <span>{editPhotoFile ? editPhotoFile.name : 'Choose image file'}</span>
                                   <input
                                     type="file"
@@ -472,7 +472,7 @@ const styles = {
   subtitle: { color: 'var(--text-muted)', fontSize: '14px', margin: '0 0 20px 0' },
   muted: { color: 'var(--text-muted)', margin: 0 },
   errorBanner: { backgroundColor: 'rgba(255, 107, 107, 0.12)', border: '1px solid rgba(255, 107, 107, 0.4)', color: '#FF8585', padding: '12px 16px', borderRadius: '12px', fontSize: '13px', marginBottom: '20px' },
-  successBanner: { backgroundColor: 'rgba(204, 255, 0, 0.12)', border: '1px solid rgba(204, 255, 0, 0.4)', color: 'var(--primary)', padding: '12px 16px', borderRadius: '12px', fontSize: '13px', marginBottom: '20px' },
+  successBanner: { backgroundColor: 'var(--primary-soft)', border: '1px solid var(--primary-soft)', color: 'var(--primary)', padding: '12px 16px', borderRadius: '12px', fontSize: '13px', marginBottom: '20px' },
   twoCol: { display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: '20px' },
   card: { backgroundColor: 'var(--bg-card)', border: '1px solid var(--border-color)', borderRadius: '18px', padding: '22px' },
   sectionTitle: { display: 'inline-flex', alignItems: 'center', gap: '8px', fontSize: '17px', fontWeight: '700', margin: '0 0 16px 0' },
