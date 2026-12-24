@@ -369,7 +369,7 @@ export default function Login() {
 
   const fillDemoCredentials = () => {
     setIdentifier(selectedRoleMeta.demoEmail);
-    setPassword('123456');
+    setPassword('@1234567s');
     setFeedback(null);
     setUnverifiedEmail('');
   };
