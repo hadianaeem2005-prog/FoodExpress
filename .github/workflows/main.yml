@@ -48,6 +48,14 @@ jobs:
           find config -maxdepth 1 -type f ! -name 'db.php' -exec cp {} deploy/config/ \;
           cp -a food-express/dist/. deploy/
 
+      - name: Verify deployment files
+        run: |
+          echo "Checking deployment assets..."
+          ls -lh deploy/assets/
+
+          echo "Checking deployed index.html:"
+          grep -oE 'src="[^"]+\.js"' deploy/index.html
+
       - name: Upload to InfinityFree
         uses: SamKirkland/FTP-Deploy-Action@v4.4.0
         with:
