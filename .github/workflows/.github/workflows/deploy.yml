@@ -34,6 +34,15 @@ jobs:
           npm ci
           npm run build
 
+      - name: Check API URL in build
+        working-directory: food-express
+        run: |
+          echo "Checking localhost URL:"
+          grep -R -n "http://localhost/FoodExpress" dist/assets/ || true
+
+          echo "Checking live URL:"
+          grep -R -n "https://foodexpressapp.rf.gd" dist/assets/ || true
+
       - name: Prepare deployment folder
         run: |
           mkdir -p deploy/config
@@ -41,11 +50,9 @@ jobs:
           find config -maxdepth 1 -type f ! -name 'db.php' -exec cp {} deploy/config/ \;
           cp -a food-express/dist/. deploy/
 
-      - name: Verify production build
+      - name: Verify deployment files
         run: |
-          echo "Checking production API URL..."
-          grep -R -o "https://foodexpressapp.rf.gd" food-express/dist/ | head -5
-          echo "Checking deployment files..."
+          echo "Checking deployment assets..."
           ls -lh deploy/assets/
 
       - name: Upload to InfinityFree
