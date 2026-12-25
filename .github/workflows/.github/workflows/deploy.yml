@@ -1,4 +1,4 @@
-
+```yaml
 name: Deploy FoodExpress to InfinityFree
 
 on:
@@ -30,6 +30,7 @@ jobs:
         env:
           VITE_API_BASE_URL: https://foodexpressapp.rf.gd
         run: |
+          echo "Building FoodExpress frontend..."
           npm ci
           npm run build
 
@@ -39,6 +40,13 @@ jobs:
           cp ./*.php deploy/
           find config -maxdepth 1 -type f ! -name 'db.php' -exec cp {} deploy/config/ \;
           cp -a food-express/dist/. deploy/
+
+      - name: Verify production build
+        run: |
+          echo "Checking production API URL..."
+          grep -R -o "https://foodexpressapp.rf.gd" food-express/dist/ | head -5
+          echo "Checking deployment files..."
+          ls -lh deploy/assets/
 
       - name: Upload to InfinityFree
         uses: SamKirkland/FTP-Deploy-Action@v4.4.0
@@ -52,3 +60,4 @@ jobs:
           server-dir: htdocs/
           dangerous-clean-slate: false
           dry-run: false
+```
