@@ -55,6 +55,9 @@ jobs:
           echo "Checking deployment assets..."
           ls -lh deploy/assets/
 
+          echo "Checking deployed index.html:"
+          grep -oE 'src="[^"]+\.js"' deploy/index.html
+
       - name: Upload to InfinityFree
         uses: SamKirkland/FTP-Deploy-Action@v4.4.0
         with:
