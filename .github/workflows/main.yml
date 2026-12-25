@@ -33,6 +33,14 @@ jobs:
           npm ci
           npm run build
 
+      - name: Check API URL in build
+        working-directory: food-express
+        run: |
+          echo "Checking localhost URL:"
+          grep -R -n "http://localhost/FoodExpress" dist/assets/ || true
+          echo "Checking live URL:"
+          grep -R -n "https://foodexpressapp.rf.gd" dist/assets/ || true
+
       - name: Prepare deployment folder
         run: |
           mkdir -p deploy/config
