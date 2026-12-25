@@ -68,3 +68,8 @@ jobs:
           server-dir: htdocs/
           dangerous-clean-slate: false
           dry-run: false
+          exclude: |
+            **/.git*
+            **/.git*/**
+            **/node_modules/**
+            **/assets/images/**
